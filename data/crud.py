@@ -2,8 +2,8 @@ from data.models import Video
 from sqlalchemy.orm import Session
 
 class CRUD:
-    def create_video(self, db : Session, filename : str, path : str):
-        video = Video(filename=filename, path=path)
+    def create_video(self, db : Session, filename : str, path : str, owner_id : int):
+        video = Video(filename=filename, path=path, owner_id=owner_id)
         db.add(video)
         db.commit()
         db.refresh(video)
