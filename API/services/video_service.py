@@ -2,16 +2,7 @@ import os
 from API.utils.path_generator import (
     generate_processed_path, 
     generate_raw_path)
-from data.crud.video import VideoCRUD
-
-class VideoOwnerNotFoundError(Exception):
-    pass
-
-class VideoNotFoundError(Exception):
-    pass
-
-class DeletePermissionDeniedError(Exception):
-    pass
+from exceptions.video import VideoNotFoundError, DeletePermissionDeniedError
 
 class VideoService:
     def __init__(self, validator, normalizer, saver, repo):
@@ -48,10 +39,10 @@ class VideoService:
         video = self.repo.get_video(db, video_id)
 
         if user_id != video.owner_id:
-            raise DeletePermissionDeniedError
+            raise DeletePermissionDeniedError()
 
         if not video:
-            raise VideoNotFoundError
+            raise VideoNotFoundError()
 
         if os.path.exists(video.path):
             os.remove(video.path)
