@@ -1,6 +1,7 @@
 import pytest
 from unittest.mock import Mock
-from auth.service import AuthService, UserAlreadyExistsError, InvalidUserOrPasswordError
+from auth.service import AuthService
+from exceptions.auth import UserAlreadyExistsError, InvalidUserOrPasswordError
 from auth.schemas import RegisterRequest, LoginRequest, Token
 from auth.security import generate_access_token, hash_password
 import asyncio

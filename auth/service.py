@@ -1,12 +1,7 @@
 from auth.security import hash_password, verify_password
 from auth.security import generate_access_token
 from auth.schemas import LoginRequest, RegisterRequest, Token
-
-class UserAlreadyExistsError(Exception):
-    pass
-
-class InvalidUserOrPasswordError(Exception):
-    pass
+from exceptions.auth import UserAlreadyExistsError, InvalidUserOrPasswordError
 
 class AuthService:
     def __init__(self, db, repo):
