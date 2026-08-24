@@ -1,4 +1,4 @@
-from data.models import Video
+from database.models import Video
 from sqlalchemy.orm import Session
 
 class VideoCRUD:

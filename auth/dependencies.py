@@ -3,9 +3,9 @@ from fastapi import Depends, HTTPException, status
 from sqlalchemy.orm import Session
 from auth.security import decode_token
 from auth.service import AuthService
-from data.core import get_db
-from data.models import User
-from data.crud.user import UserCRUD as repo
+from database.core import get_db
+from database.models import User
+from database.repositories.user import UserCRUD as repo
 
 oauth2_scheme = OAuth2PasswordBearer(
     tokenUrl="auth/login"

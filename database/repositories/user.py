@@ -1,4 +1,4 @@
-from data.models import User
+from database.models import User
 from sqlalchemy.orm import Session
 from sqlalchemy import select, delete
 from typing import Optional
