@@ -1,5 +1,5 @@
 from fastapi import APIRouter, Depends, HTTPException, status
-from data.core import get_db
+from database.core import get_db
 from auth.dependencies import get_auth_service, get_current_user, oauth2_scheme
 from auth.service import AuthService, UserAlreadyExistsError, InvalidUserOrPasswordError
 from auth.schemas import (

@@ -1,13 +1,13 @@
 from typing import Annotated
 from API.core.dependencies import get_video_service, get_video_repo
 from fastapi import APIRouter, UploadFile, HTTPException, File, Depends, status
-from data.core import get_db
+from database.core import get_db
 from sqlalchemy.orm import Session
-from data.crud.video import VideoCRUD as VideoRepo
+from database.repositories.video import VideoCRUD as VideoRepo
 from API.services.video_service import VideoService, VideoNotFoundError, VideoOwnerNotFoundError, DeletePermissionDeniedError
 from API.core.schemas.video_schemas import VideoResponse, VideoListResponse
 from API.core.schemas.api_schemas import ApiResponse
-from data.models import User
+from database.models import User
 from auth.dependencies import get_current_user
 
 router = APIRouter(prefix='/videos')
