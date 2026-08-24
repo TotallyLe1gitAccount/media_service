@@ -41,8 +41,9 @@ async def upload_video(
     user: Annotated[User, Depends(get_current_user)],
     file: UploadFile = File(...),
     ):
-    video = await service.upload_video(file, db, user.id)
-    return {"data" : video}
+        video = await service.upload_video(file, db, user.id)
+        return {"data" : video}
+    
 
 
 @router.delete('/{video_id}', response_model=ApiResponse)
@@ -52,18 +53,6 @@ def del_video(
     db: Annotated[Session, Depends(get_db)], 
     user: Annotated[User, Depends(get_current_user)]
     ):
-    try:
+
         service.delete_video(db, video_id, user.id)
-
         return {"data": "deleted"}
-
-    except VideoNotFoundError:
-        raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND, 
-            detail="video not found")
-
-    except DeletePermissionDeniedError:
-        raise HTTPException(
-            status_code=status.HTTP_403_FORBIDDEN,
-            detail="you don't have permissions to delete this video"
-        )
