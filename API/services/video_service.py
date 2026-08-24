@@ -14,21 +14,14 @@ class VideoService:
     async def upload_video(self, file, db, user_id):
         path = generate_raw_path()
 
-        ok, error = self.validator.validate_size(file)
-        if not ok:
-            return error
-
-        ok, error = await self.validator.validate_content(file)
-        if not ok:
-            return error
+        self.validator.validate_size(file)
+        await self.validator.validate_content(file)
 
         await self.saver.save_file(file, path) 
 
         info = self.normalizer.probe(path)
 
-        ok, error = self.validator.validate_metadata(info)
-        if not ok:
-            return error
+        self.validator.validate_metadata(info)
 
         output_path = generate_processed_path()
         final_path = self.normalizer.normalize_video(path, output_path)
@@ -53,7 +46,7 @@ class VideoService:
         video = self.repo.get_video(db, video_id=video_id)
     
         if not video:
-            raise VideoNotFoundError
+            raise VideoNotFoundError()
 
         return {
         "data": video

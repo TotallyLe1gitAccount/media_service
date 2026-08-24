@@ -24,12 +24,7 @@ async def register(service: Annotated[AuthService, Depends(get_auth_service)], f
 
 @router.post("/login", response_model=Token)
 async def login(service: Annotated[AuthService, Depends(get_auth_service)], form_data: LoginRequest):
-    try:
-        access_token = await service.login(form_data)
-        return access_token
-    
-    except InvalidUserOrPasswordError:
-        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Invalid email or password")
+    return await service.login(form_data)
 
 
 @router.get("/me", response_model=UserResponse)

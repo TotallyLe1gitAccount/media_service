@@ -1,6 +1,3 @@
-class VideoOwnerNotFoundError(Exception):
-    pass
-
 class VideoNotFoundError(Exception):
     pass
 
