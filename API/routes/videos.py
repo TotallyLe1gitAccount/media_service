@@ -3,8 +3,7 @@ from API.core.dependencies import get_video_service, get_video_repo
 from fastapi import APIRouter, UploadFile, HTTPException, File, Depends, status
 from database.core import get_db
 from sqlalchemy.orm import Session
-from database.repositories.video import VideoCRUD as VideoRepo
-from API.services.video_service import VideoService, VideoNotFoundError, VideoOwnerNotFoundError, DeletePermissionDeniedError
+from API.services.video_service import VideoService
 from API.core.schemas.video_schemas import VideoResponse, VideoListResponse
 from API.core.schemas.api_schemas import ApiResponse
 from database.models import User
@@ -25,14 +24,7 @@ def show_video(
     db: Annotated[Session, Depends(get_db)], 
     service: Annotated[VideoService, Depends(get_video_service)]
     ):
-    try:
-        return service.show_video(db, video_id)
-
-    except VideoNotFoundError:
-        raise HTTPException(
-            status_code=404, 
-            detail="video not found")
-
+    return service.show_video(db, video_id)
 
 @router.post('/upload', status_code=201, response_model=VideoResponse)
 async def upload_video( 
@@ -44,8 +36,6 @@ async def upload_video(
         video = await service.upload_video(file, db, user.id)
         return {"data" : video}
     
-
-
 @router.delete('/{video_id}', response_model=ApiResponse)
 def del_video(
     service : Annotated[VideoService, Depends(get_video_service)],

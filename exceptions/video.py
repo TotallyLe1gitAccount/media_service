@@ -1,5 +1,10 @@
-class VideoNotFoundError(Exception):
-    pass
+from exceptions.core import AppError
 
-class DeletePermissionDeniedError(Exception):
-    pass
+class VideoNotFoundError(AppError):
+    status_code = 404
+    code = "video_not_found"
+
+
+class DeletePermissionDeniedError(AppError):
+    status_code = 403
+    code = "permissions_denied"
