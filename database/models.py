@@ -1,6 +1,5 @@
-from sqlalchemy import Column, BigInteger, String, DateTime, func, ForeignKey
+from sqlalchemy import String, func, ForeignKey
 from sqlalchemy.orm import DeclarativeBase, mapped_column, Mapped, relationship
-from datetime import datetime
 
 class Base(DeclarativeBase):
     pass
@@ -8,20 +7,16 @@ class Base(DeclarativeBase):
 class Video(Base):
     __tablename__ = "videos"
 
-    id = Column(BigInteger, primary_key=True)
-    filename = Column(String(255), nullable=False)
-    path = Column(String(255), nullable=False)
-    owner_id = Column(BigInteger, ForeignKey("users.id"), nullable=False)
+    id: Mapped[int] = mapped_column(primary_key=True)
+    filename: Mapped[str] = mapped_column(String(50), nullable=False)
+    path: Mapped[str] = mapped_column(String(255), nullable=False)
+    owner_id: Mapped[int] = mapped_column(ForeignKey("users.id"), nullable=False)
+    created_at: Mapped[str] = mapped_column(server_default=func.now())
     owner = relationship(
         "User",
         back_populates="videos"
     )
-
-    created_at = Column(DateTime, default=datetime.now)
-
-
-
-
+    
 class User(Base):
     __tablename__ = "users"
 

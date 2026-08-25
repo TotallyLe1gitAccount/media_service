@@ -34,7 +34,7 @@ class UserCRUD:
         user = db.scalar(
             select(User).where(User.id == id)
         )
-        if user is not None:
+        if user is None:
             return None
 
         if new_username is not None:
