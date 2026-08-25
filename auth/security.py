@@ -1,19 +1,17 @@
 import jwt
 from pwdlib import PasswordHash
 import secrets
-from config import (
-    SECRET_KEY, ALGORITHM,
-    ACCESS_TOKEN_EXPIRE_MINUTES, REFRESH_TOKEN_EXPIRE_DAYS)
+from config import settings
 import datetime
 
 
 #TOKEN
 def generate_access_token(token_data: dict) -> str:
     to_encode = token_data.copy()
-    expired = datetime.datetime.now(datetime.timezone.utc) + datetime.timedelta(minutes=ACCESS_TOKEN_EXPIRE_MINUTES)
+    expired = datetime.datetime.now(datetime.timezone.utc) + datetime.timedelta(minutes=settings.access_token_expire_minutes)
 
     to_encode.update({"exp": expired})
-    encoded_jwt = jwt.encode(to_encode, SECRET_KEY, ALGORITHM)
+    encoded_jwt = jwt.encode(to_encode, settings.secret_key, settings.algorithm)
 
     return encoded_jwt
 
@@ -21,8 +19,8 @@ def decode_token(token: str):
     try:
         payload = jwt.decode(
             token, 
-            SECRET_KEY, 
-            algorithms=[ALGORITHM])
+            settings.secret_key, 
+            algorithms=[settings.algorithm])
 
         return payload
 
