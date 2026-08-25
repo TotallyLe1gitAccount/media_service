@@ -1,29 +1,41 @@
-class VideoStreamNotFoundError(Exception):
-    pass
+from exceptions.core import AppError
 
-class InvalidContentError(Exception):
-    pass
+class VideoStreamNotFoundError(AppError):
+    status_code = 404
+    code = "video_stream_not_found"
 
-class InvalidContentTypeError(Exception):
-    pass
+class InvalidContentError(AppError):
+    status_code = 400
+    code = "invalid_content"
 
-class ResolutionTooHighError(Exception):
-    pass
+class InvalidContentTypeError(AppError):
+    status_code = 415
+    code = "unsupported_type"
 
-class ResolutionTooLowError(Exception):
-    pass
+class ResolutionTooHighError(AppError):
+    status_code = 400
+    code = "resolution_too_high"
 
-class FpsTooHighError(Exception):
-    pass
+class ResolutionTooLowError(AppError):
+    status_code = 400
+    code = "resolution_too_low"
 
-class FpsTooLowError(Exception):
-    pass
+class FpsTooHighError(AppError):
+    status_code = 400
+    code = "fps_too_high"
 
-class VideoTooLongError(Exception):
-    pass
+class FpsTooLowError(AppError):
+    status_code = 400
+    code = "fps_too_low"
 
-class VideoTooShortError(Exception):
-    pass
+class VideoTooLongError(AppError):
+    status_code = 400
+    code = "video_too_short"
 
-class VideoFileTooBigError(Exception):
-    pass
+class VideoTooShortError(AppError):
+    status_code = 400
+    code = "video_too_long"
+
+class VideoFileTooBigError(AppError):
+    status_code = 413
+    code = "video_file_too_big"
