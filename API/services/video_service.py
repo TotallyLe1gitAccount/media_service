@@ -43,7 +43,7 @@ class VideoService:
         self.repo.delete_video(db, video_id)
 
     def show_video(self, db, video_id):
-        video = self.repo.get_video(db, video_id=video_id)
+        video = self.repo.get_video(db, video_id)
     
         if not video:
             raise VideoNotFoundError()
@@ -53,5 +53,5 @@ class VideoService:
         }
 
     def show_videos(self, db):
-        videos = self.repo.get_all_videos(db)
+        videos = self.repo.get_videos(db)
         return {"data": videos}
