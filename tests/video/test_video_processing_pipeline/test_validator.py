@@ -4,6 +4,17 @@ from io import BytesIO
 from starlette.datastructures import UploadFile
 import asyncio
 from unittest.mock import patch
+from exceptions.validation import (
+    VideoFileTooBigError, 
+    InvalidContentError,
+    ResolutionTooHighError,
+    ResolutionTooLowError,
+    VideoStreamNotFoundError,
+    InvalidContentTypeError,
+    FpsTooHighError,
+    VideoTooLongError,
+    VideoTooShortError
+)
 
 def video_update(duration=120.5, **video_updates):
     video = {
@@ -22,7 +33,7 @@ def video_update(duration=120.5, **video_updates):
 
 def make_upload_file(size: int):
     return UploadFile(
-        filename=f"test.{format}",
+        filename="test.mp4",
         file=BytesIO(b"a" * size),
     )
 
@@ -31,17 +42,22 @@ def mock_service():
     return VideoValidator()
 
 #SIZE TESTS 
-@pytest.mark.parametrize("size, expected", [
-    (1024, (True, {"code": "OK"})),
-    (0, (True, {"code": "OK"})),
-    (MAX_FILE_SIZE, (True, {"code": "OK"})),
-    (MAX_FILE_SIZE + 1, (False, {"code": "file_too_big"}))
+@pytest.mark.parametrize("size", [
+    1024,
+    0,
+    MAX_FILE_SIZE
 ])
-def test_validate_file_size(mock_service, size, expected):
+def test_validate_file_size(mock_service, size):
     file = make_upload_file(size)
     result = mock_service.validate_size(file)
 
-    assert result == expected
+    assert result is True
+
+def test_validate_file_size_too_large(mock_service):
+    file = make_upload_file(MAX_FILE_SIZE + 1)
+
+    with pytest.raises(VideoFileTooBigError):
+        mock_service.validate_size(file)
 
 #CONTENT TESTS
 @pytest.mark.asyncio
@@ -52,29 +68,31 @@ async def test_validate_file_content(mock_magic, mock_service):
     file = make_upload_file(2048)
     result = await mock_service.validate_content(file)
 
-    assert result == (True, {"code": "OK"})
+    assert result == (True)
 
     mock_magic.return_value = "text/plain"
+    file.file.seek(0)
 
-    result = await mock_service.validate_content(file)
-    assert result == (False, {"code": "invalid_content"})
+    with pytest.raises(InvalidContentError): 
+        await mock_service.validate_content(file)
 
 #METADATA TESTS
-@pytest.mark.parametrize("info, expected",[
-    (video_update(), (True, {"code": "OK"})),
-    (video_update(codec_type = "unsupported_codec"), (False, {"code": "no_video_stream"})),
-    (video_update(codec_name = "unknown_type"), (False, {"code": "unsupported_video_content"})),
-    (video_update(width = 0), (False, {"code": "resolution_too_low"})),
-    (video_update(height = 0), (False, {"code": "resolution_too_low"})),
-    (video_update(width = 10921), (False, {"code": "resolution_too_high"})),
-    (video_update(height = 10080), (False, {"code": "resolution_too_high"})),
-    (video_update(avg_frame_rate = "30/1"), (True, {"code": "OK"})),
-    (video_update(avg_frame_rate = "10000/1"), (False, {"code": "fps_too_high"})),
-    (video_update(duration = 100000), (False, {"code": "video_too_long"})),
-    (video_update(duration = -1), (False, {"code": "video_too_short"})),
-
+@pytest.mark.parametrize("info, exception", [
+    (video_update(), None),
+    (video_update(codec_type="unsupported_codec"), VideoStreamNotFoundError),
+    (video_update(codec_name="unknown_type"), InvalidContentTypeError),
+    (video_update(width=0), ResolutionTooLowError),
+    (video_update(height=0), ResolutionTooLowError),
+    (video_update(width=10921), ResolutionTooHighError),
+    (video_update(height=10080), ResolutionTooHighError),
+    (video_update(avg_frame_rate="30/1"), None),
+    (video_update(avg_frame_rate="10000/1"), FpsTooHighError),
+    (video_update(duration=100000), VideoTooLongError),
+    (video_update(duration=-1), VideoTooShortError),
 ])
-def test_validate_metadata(mock_service, info, expected):
-    res = mock_service.validate_metadata(info)
-    
-    assert res == expected
+def test_validate_metadata(mock_service, info, exception):
+    if exception:
+        with pytest.raises(exception):
+            mock_service.validate_metadata(info)
+    else:
+        assert mock_service.validate_metadata(info) is True

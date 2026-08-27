@@ -1,16 +1,20 @@
 import pytest
 from unittest.mock import Mock, AsyncMock
 from API.services.video_service import VideoService
+from exceptions.validation import VideoFileTooBigError, InvalidContentError
 import asyncio
 
 @pytest.mark.asyncio
 async def test_video_service_upload_returns_validation_size_error():
     validator = Mock()
+    validator.validate_size.side_effect = VideoFileTooBigError
+    validator.validate_content = AsyncMock()
     normalizer = Mock()
-    saver = Mock()
+    saver = AsyncMock()
     repo = Mock()
 
-    file = None
+    file = Mock()
+    file.filename = "video.mp4"
     db = None
 
     video_service = VideoService(
@@ -19,19 +23,27 @@ async def test_video_service_upload_returns_validation_size_error():
         saver,
         repo
     )
-    validator.validate_size.return_value = (False, "test_size_error")
+    with pytest.raises(VideoFileTooBigError):
+        await video_service.upload_video(file, db, 1)
 
-    res = await video_service.upload_video(file, db)    
-    assert res == "test_size_error"
+    validator.validate_content.assert_not_awaited()    
+    validator.validate_content.assert_not_called()
+    normalizer.probe.assert_not_called()
+    validator.validate_metadata.assert_not_called()
+    normalizer.normalize_video.assert_not_called()
+    repo.create_video.assert_not_called()
+
+
 
 @pytest.mark.asyncio
 async def test_video_service_upload_returns_validation_content_error():
     validator = Mock()
     normalizer = Mock()
-    saver = Mock()
+    saver = AsyncMock()
     repo = Mock()
 
-    file = None
+    file = Mock
+    file.filename = "video.mp4"
     db = None
 
     video_service = VideoService(
@@ -41,19 +53,22 @@ async def test_video_service_upload_returns_validation_content_error():
         repo
     )
 
-    validator.validate_size.return_value = (True, None)
-    validator.validate_content = AsyncMock(
-        return_value = (False, "test_content_error")
-    )
+    validator.validate_size.return_value = True
+    validator.validate_content.side_effect = InvalidContentError
 
-    res = await video_service.upload_video(file, db)    
-    assert res == "test_content_error"
+    with pytest.raises(InvalidContentError):
+        await video_service.upload_video(file, db, 1)   
+
+    normalizer.probe.assert_not_called()
+    validator.validate_metadata.assert_not_called()
+    normalizer.normalize_video.assert_not_called()
+    repo.create_video.assert_not_called() 
 
 @pytest.mark.asyncio
 async def test_video_service_upload_returns_validation_metadata_error():
     validator = Mock()
     normalizer = Mock()
-    saver = Mock()
+    saver = AsyncMock()
     repo = Mock()
 
     file = None
@@ -66,114 +81,39 @@ async def test_video_service_upload_returns_validation_metadata_error():
         repo
     )
 
-    validator.validate_size.return_value = (True, None)
+    validator.validate_size.return_value = True
     validator.validate_content = AsyncMock(
-        return_value = (True, None)
+        return_value = True
     )
-    validator.validate_metadata.return_value = (False, "test_metadata_error")
+    validator.validate_metadata.side_effect = Exception
 
-    res = await video_service.upload_video(file, db)    
-    assert res == "test_metadata_error"
+    with pytest.raises(Exception):
+        await video_service.upload_video(file, db, 1)  
 
-@pytest.mark.asyncio
-async def test_upload_stops_after_size_validation_error():
-    validator = Mock()
-    normalizer = Mock()
-    saver = Mock()
-    repo = Mock()
-
-    file = None
-    db = None
-    video_service = VideoService(
-        validator,
-        normalizer,
-        saver,
-        repo
-    )
-    validator.validate_size.return_value = (False, "test_size_error")
-
-    await video_service.upload_video(file, db)   
-
-    validator.validate_content.assert_not_called()
-    normalizer.probe.assert_not_called()
-    validator.validate_metadata.assert_not_called()
-    normalizer.normalizer_video.assert_not_called()
-    repo.create_video.assert_not_called()
-
-@pytest.mark.asyncio
-async def test_upload_stops_after_content_validation_error():
-    validator = Mock()
-    normalizer = Mock()
-    saver = Mock()
-    repo = Mock()
-
-    file = None
-    db = None
-    video_service = VideoService(
-        validator,
-        normalizer,
-        saver,
-        repo
-    )
-    validator.validate_size.return_value = (True, None)
-    validator.validate_content = AsyncMock(
-        return_value = (False, "test_content_error")
-    )
-
-    await video_service.upload_video(file, db)    
-
-    normalizer.probe.assert_not_called()
-    validator.validate_metadata.assert_not_called()
-    normalizer.normalizer_video.assert_not_called()
-    repo.create_video.assert_not_called()
-
-@pytest.mark.asyncio
-async def test_upload_stops_after_metadata_validation_error():
-    validator = Mock()
-    normalizer = Mock()
-    saver = Mock()
-    repo = Mock()
-
-    file = None
-    db = None
-    video_service = VideoService(
-        validator,
-        normalizer,
-        saver,
-        repo
-    )
-    validator.validate_size.return_value = (True, None)
-    validator.validate_content = AsyncMock(
-        return_value = (True, None)
-    )
-    validator.validate_metadata.return_value = (False, "test_metadata_error")
-
-    await video_service.upload_video(file, db)    
-
-    normalizer.normalizer_video.assert_not_called()
-    repo.create_video.assert_not_called()
+    normalizer.normalize_video.assert_not_called()
+    repo.create_video.assert_not_called()  
 
 @pytest.mark.asyncio
 async def test_video_service_upload_returns_created_video():
     validator = Mock()
     normalizer = Mock()
-    saver = Mock()
+    saver = AsyncMock()
     repo = Mock()
     
     file = Mock()
     file.filename = "video.mp4"
     db = None
 
-    validator.validate_size.return_value = (True, None)
-    validator.validate_content = AsyncMock(return_value=(True, None))
+    validator.validate_size.return_value = True
+    validator.validate_content = AsyncMock(return_value=True)
     normalizer.probe.return_value = {
         "width": 1920,
         "height": 1080,
         "duration": 60,
     }
 
-    validator.validate_metadata.return_value = (True, None)
-    normalizer.normalizer_video.return_value = "/processed/video.mp4"
+    validator.validate_metadata.return_value = True
+    normalizer.normalize_video.return_value = "/processed/video.mp4"
 
     created_video = Mock()
     repo.create_video.return_value = created_video
@@ -184,6 +124,6 @@ async def test_video_service_upload_returns_created_video():
         saver,
         repo
     )
-    result = await video_service.upload_video(file, db)
+    result = await video_service.upload_video(file, db, 1)
 
     assert result == created_video
