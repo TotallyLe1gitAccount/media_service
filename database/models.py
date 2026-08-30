@@ -1,8 +1,17 @@
-from sqlalchemy import String, func, ForeignKey
+from sqlalchemy import String, func, ForeignKey, Enum
 from sqlalchemy.orm import DeclarativeBase, mapped_column, Mapped, relationship
+from enum import StrEnum
 
 class Base(DeclarativeBase):
     pass
+
+
+class VideoStatus(StrEnum):
+    PROCESSING = "processing"
+    UPLOADED = "uploaded"
+    PROCESSED = "processed"
+    FAILED = "failed"
+    
 
 class Video(Base):
     __tablename__ = "videos"
@@ -11,7 +20,17 @@ class Video(Base):
     filename: Mapped[str] = mapped_column(String(50), nullable=False)
     path: Mapped[str] = mapped_column(String(255), nullable=False)
     owner_id: Mapped[int] = mapped_column(ForeignKey("users.id"), nullable=False)
-    created_at: Mapped[str] = mapped_column(server_default=func.now())
+    created_at: Mapped[str] = mapped_column(server_default=func.now()) 
+    thumbnail: Mapped[str | None] = mapped_column(String(255), nullable=False)
+
+    status: Mapped[VideoStatus] = mapped_column(
+        Enum(
+            VideoStatus,
+            values_callable=lambda enum: [member.value for member in enum] ),
+        default=VideoStatus.UPLOADED,
+        nullable=False,
+    )
+
     owner = relationship(
         "User",
         back_populates="videos"
