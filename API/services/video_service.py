@@ -1,7 +1,9 @@
 import os
 from API.utils.path_generator import (
     generate_processed_path, 
-    generate_raw_path)
+    generate_raw_path,
+    generate_thumbnail_path)
+from API.services.thumbnail import generate_thumbnail
 from exceptions.video import VideoNotFoundError, DeletePermissionDeniedError
 
 class VideoService:
@@ -25,6 +27,9 @@ class VideoService:
 
         output_path = generate_processed_path()
         final_path = self.normalizer.normalize_video(path, output_path)
+
+        thumbnail_path = generate_thumbnail_path()
+        generate_thumbnail(path, thumbnail_path)
         
         return self.repo.create_video(db, file.filename, final_path, user_id)
 
