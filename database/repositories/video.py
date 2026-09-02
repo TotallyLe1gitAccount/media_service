@@ -1,11 +1,13 @@
 from database.models import Video
+from database.models import VideoStatus
+from API.services.processing.video_state import can_transition
 from sqlalchemy.orm import Session
-from sqlalchemy import select, delete
+from sqlalchemy import select, delete, update
 from typing import Optional
 
 class VideoCRUD:
-    def create_video(self, db : Session, filename : str, path : str, owner_id : int):
-        video = Video(filename=filename, path=path, owner_id=owner_id)
+    def create_video(self, db : Session, filename : str, path : str, owner_id : int, status: VideoStatus, thumbnail: str):
+        video = Video(filename=filename, path=path, owner_id=owner_id, status=status, thumbnail=thumbnail)
         db.add(video)
         db.commit()
         db.refresh(video)
@@ -26,3 +28,11 @@ class VideoCRUD:
 
         db.execute(stmt)
         db.commit()
+
+    def update_status(self, db: Session, id: int, old_status: VideoStatus, new_status: VideoStatus):
+        stmt = update(Video).where(Video.id == id)
+        if can_transition(old_status, new_status):
+            updated_status = {"status": new_status}
+            stmt = stmt.values(**updated_status)
+            db.execute(stmt)
+            db.commit()
