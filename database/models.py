@@ -18,7 +18,8 @@ class Video(Base):
 
     id: Mapped[int] = mapped_column(primary_key=True)
     filename: Mapped[str] = mapped_column(String(50), nullable=False)
-    path: Mapped[str] = mapped_column(String(255), nullable=False)
+    raw_path: Mapped[str] = mapped_column(String(255), nullable=False)
+    processed_path: Mapped[str] = mapped_column(String(255))
     owner_id: Mapped[int] = mapped_column(ForeignKey("users.id"), nullable=False)
     created_at: Mapped[str] = mapped_column(server_default=func.now()) 
     thumbnail: Mapped[str | None] = mapped_column(String(255), nullable=False)
