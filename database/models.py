@@ -1,4 +1,5 @@
-from sqlalchemy import String, func, ForeignKey, Enum
+from sqlalchemy import String, func, ForeignKey, Enum, DateTime
+from datetime import datetime
 from sqlalchemy.orm import DeclarativeBase, mapped_column, Mapped, relationship
 from enum import StrEnum
 
@@ -21,7 +22,11 @@ class Video(Base):
     raw_path: Mapped[str] = mapped_column(String(255), nullable=False)
     processed_path: Mapped[str] = mapped_column(String(255))
     owner_id: Mapped[int] = mapped_column(ForeignKey("users.id"), nullable=False)
-    created_at: Mapped[str] = mapped_column(server_default=func.now()) 
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True),
+        server_default=func.now(),
+        nullable=False) 
+    
     thumbnail: Mapped[str | None] = mapped_column(String(255), nullable=False)
 
     status: Mapped[VideoStatus] = mapped_column(
@@ -62,6 +67,7 @@ class User(Base):
         back_populates= "owner"
     )
 
-    created_at: Mapped[str] = mapped_column(
-        server_default=func.now()
-    )
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True),
+        server_default=func.now(),
+        nullable=False) 
