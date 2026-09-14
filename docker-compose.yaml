@@ -1,0 +1,47 @@
+services:
+  app:
+    build: .
+    ports:
+      - "8000:8000"
+    volumes:
+      - .:/app
+    networks:
+      - media-service-networks
+    depends_on:
+      db:
+        condition: service_healthy
+    command: uvicorn main:app --host 0.0.0.0 --port 8000 --reload
+    env_file:
+      - .env
+    restart: on-failure
+      
+  db:
+    image: postgres:17
+    container_name: media-service-db
+    restart: always
+    ports:
+      - "5432:5432"
+
+    networks:
+      - media-service-networks
+
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+     
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: 1111
+      POSTGRES_DB: media_service
+
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "postgres", "-d", "media_service"]
+      interval: 10s
+      timeout: 3s
+      retries: 3
+      start_period: 30s
+
+networks:
+  media-service-networks:
+
+volumes:
+  pgdata:
