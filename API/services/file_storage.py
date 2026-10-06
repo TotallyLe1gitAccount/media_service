@@ -1,10 +1,23 @@
 import anyio
+import tempfile
+import shutil
+import os
 
 class VideoSaver:
-    async def save_file(self, file, path: str):
+    async def save_temp_file(self, file, suffix: str = ".mp4") -> str:
         def _write():
-            with open(path, "wb") as buffer:
-                while chunk := file.file.read(1024 * 1024):
-                    buffer.write(chunk)
+            with tempfile.NamedTemporaryFile(
+                mode="wb",
+                suffix=suffix,
+                delete=False,
+            ) as buffer:
+                shutil.copyfileobj(file.file, buffer)
+                return buffer.name
 
-        await anyio.to_thread.run_sync(_write)
+        return await anyio.to_thread.run_sync(_write)
+
+    def create_temp_path(self, suffix: str) -> str:
+        fd, path = tempfile.mkstemp(suffix=suffix)
+        os.close(fd)
+        os.unlink(path)
+        return path

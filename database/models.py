@@ -20,14 +20,14 @@ class Video(Base):
     id: Mapped[int] = mapped_column(primary_key=True)
     filename: Mapped[str] = mapped_column(String(50), nullable=False)
     raw_path: Mapped[str] = mapped_column(String(255), nullable=False)
-    processed_path: Mapped[str] = mapped_column(String(255))
+    processed_path: Mapped[str] = mapped_column(String(255), nullable=True)
     owner_id: Mapped[int] = mapped_column(ForeignKey("users.id"), nullable=False)
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True),
         server_default=func.now(),
         nullable=False) 
     
-    thumbnail: Mapped[str | None] = mapped_column(String(255), nullable=False)
+    thumbnail: Mapped[str | None] = mapped_column(String(255), nullable=True)
 
     status: Mapped[VideoStatus] = mapped_column(
         Enum(

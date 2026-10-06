@@ -5,6 +5,7 @@ from API.services.processing.video_normalization import VideoNormalizer
 from API.services.file_storage import VideoSaver
 from API.services.file_service import FileService
 from database.repositories.video import VideoCRUD as VideoRepo
+from storage.storage import YandexStorage
 
 @lru_cache
 def get_video_service() -> VideoService:
@@ -12,7 +13,8 @@ def get_video_service() -> VideoService:
         validator=VideoValidator(),
         normalizer=VideoNormalizer(),
         saver=VideoSaver(),
-        repo=VideoRepo()
+        repo=VideoRepo(),
+        storage=YandexStorage()
     )
 
 @lru_cache

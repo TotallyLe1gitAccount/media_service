@@ -9,6 +9,7 @@ from typing import Sequence, Union
 
 from alembic import op
 import sqlalchemy as sa
+from sqlalchemy.dialects import postgresql
 
 
 # revision identifiers, used by Alembic.
@@ -52,3 +53,11 @@ def downgrade() -> None:
     op.drop_table('videos')
     op.drop_table('users')
     # ### end Alembic commands ###
+    video_status = postgresql.ENUM(
+        'processing',
+        'uploaded',
+        'processed',
+        'failed',
+        name='videostatus',
+    )
+    video_status.drop(op.get_bind(), checkfirst=True)

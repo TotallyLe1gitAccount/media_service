@@ -8,10 +8,10 @@ class VideoCreate(VideoBase):
     pass
 
 class VideoOut(VideoBase):
-    id : int
+    id: int
     filename: str
-    path : str
-    created_at : datetime
+    processed_path: str | None
+    created_at: datetime
     status: str
 
     model_config = ConfigDict(from_attributes=True)

@@ -1,17 +1,24 @@
+from __future__ import annotations
+
+from typing import TYPE_CHECKING
+
 import boto3
-from mypy_boto3_s3 import S3Client
+
+if TYPE_CHECKING:
+    from mypy_boto3_s3 import S3Client
+
 from storage.domain import Storage
 from config import settings
 
 
-class YandexStorage:
+class YandexStorage(Storage):
     def __init__(self):
         self.client: S3Client = boto3.client(
             "s3",
             endpoint_url = settings.s3_endpoint_url,
             region_name = settings.s3_region,
             aws_access_key_id = settings.s3_access_key,
-            aws_secret_key_id = settings.s3_secret_key
+            aws_secret_access_key = settings.s3_secret_key
         )
 
     def upload(self, file_path: str, key: str) -> None:
@@ -33,10 +40,3 @@ class YandexStorage:
             Bucket=settings.s3_bucket_name,
             Key=key
         )
-
-    def exists(self, key: str) -> bool:
-        pass
-
-    
-    def get_metadata(self, key: str) -> dict:
-        pass
