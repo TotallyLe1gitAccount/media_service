@@ -11,10 +11,10 @@ class VideoCRUD:
             db: Session, 
             filename: str, 
             raw_path: str, 
-            processed_path: str,
+            processed_path: str | None,
             owner_id : int, 
             status: VideoStatus, 
-            thumbnail: str):
+            thumbnail: str | None):
         
         video = Video(
             filename=filename, 
@@ -69,7 +69,7 @@ class VideoCRUD:
             .where(Video.id == video_id)
             .values(
                 processed_path=processed_path,
-                thumbnail_path=thumbnail_path,
+                thumbnail=thumbnail_path,
                 status=VideoStatus.PROCESSED,
             )
         )

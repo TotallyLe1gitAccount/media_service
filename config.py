@@ -2,7 +2,9 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 
 class AppSettings(BaseSettings):
     database_url : str
+    database_url_local : str
     secret_key : str
+    mode : str
 
     #login
     algorithm: str = "HS256"

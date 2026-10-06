@@ -12,7 +12,7 @@ from config import settings
 config = context.config
 config.set_main_option(
     "sqlalchemy.url",
-    settings.database_url
+    settings.database_url_local
 )
 
 # Interpret the config file for Python logging.
