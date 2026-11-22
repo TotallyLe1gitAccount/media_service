@@ -1,7 +1,6 @@
 import pytest
 import subprocess
-from API.services.validators.ffm import probe
-import subprocess
+from API.services.processing.video_normalization import VideoNormalizer
 import os
 
 def generate_fake_video(path):
@@ -27,12 +26,12 @@ def fake_video(tmp_path):
     return file_path
 
 def test_probe_returns_parsed_json(fake_video):
-    data = probe(fake_video)
+    data = VideoNormalizer().probe(fake_video)
 
     assert isinstance(data, dict)
 
 def test_probe_returns_metadata(fake_video):
-    data = probe(fake_video)
+    data = VideoNormalizer().probe(fake_video)
 
     assert "streams" in data
     assert "format" in data
@@ -40,7 +39,7 @@ def test_probe_returns_metadata(fake_video):
 def test_probe_raises_file_not_found():
     nonexistent_path = "nonexistent/video.mp4"
     with pytest.raises(FileNotFoundError) as exc_info:
-        probe(nonexistent_path)
+        VideoNormalizer().probe(nonexistent_path)
 
 
     assert str(exc_info.value) == (

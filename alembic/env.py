@@ -1,5 +1,5 @@
 from logging.config import fileConfig
-from database.models import Base, Video, User
+from database.models import Base
 
 
 from sqlalchemy import engine_from_config
@@ -12,7 +12,7 @@ from config import settings
 config = context.config
 config.set_main_option(
     "sqlalchemy.url",
-    settings.database_url_local
+    settings.database_url.replace("%", "%%")
 )
 
 # Interpret the config file for Python logging.
