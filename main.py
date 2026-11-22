@@ -1,11 +1,9 @@
 from fastapi import FastAPI
 from API.routes.videos import router as video_router
 from auth.routes import router as auth_router
-from database.core import engine
-from database.models import Base
+from API.routes.debug import router as debug_router
 from handlers.exceptions import get_exception_handlers
-
-Base.metadata.create_all(bind=engine)
+from config import settings
 
 app = FastAPI(
     exception_handlers=get_exception_handlers())

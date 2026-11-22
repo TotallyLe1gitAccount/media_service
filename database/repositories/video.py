@@ -10,19 +10,19 @@ class VideoCRUD:
             self, 
             db: Session, 
             filename: str, 
-            raw_path: str, 
-            processed_path: str | None,
+            raw_key: str, 
+            processed_key: str | None,
             owner_id : int, 
             status: VideoStatus, 
-            thumbnail: str | None):
+            thumbnail_key: str | None):
         
         video = Video(
             filename=filename, 
-            raw_path=raw_path, 
-            processed_path=processed_path, 
+            raw_key=raw_key, 
+            processed_key=processed_key, 
             owner_id=owner_id, 
             status=status, 
-            thumbnail=thumbnail)
+            thumbnail_key=thumbnail_key)
         
         db.add(video)
         db.commit()
@@ -50,8 +50,10 @@ class VideoCRUD:
         if can_transition(old_status, new_status):
             updated_status = {"status": new_status}
             stmt = stmt.values(**updated_status)
-            db.execute(stmt)
+            result = db.execute(stmt)
             db.commit()
+
+            return result.rowcount == 1
 
     def get_processed_videos(self, db: Session, limit: int = 1000):
         return db.scalars(
@@ -61,15 +63,15 @@ class VideoCRUD:
         self,
         db: Session,
         video_id: int,
-        processed_path: str,
-        thumbnail_path: str,
+        processed_key: str,
+        thumbnail_key: str,
     ):
         stmt = (
             update(Video)
             .where(Video.id == video_id)
             .values(
-                processed_path=processed_path,
-                thumbnail=thumbnail_path,
+                processed_key=processed_key,
+                thumbnail_key=thumbnail_key,
                 status=VideoStatus.PROCESSED,
             )
         )
@@ -82,9 +84,9 @@ class VideoCRUD:
             select(Video).where(Video.raw_path == raw_path)
         )
 
-    def get_video_by_processed_path(self, db: Session, processed_path: str):
+    def get_video_by_processed_path(self, db: Session, processed_key: str):
         return db.scalar(
-            select(Video).where(Video.processed_path == processed_path)
+            select(Video).where(Video.processed_key == processed_key)
         )
 
 
