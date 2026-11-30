@@ -1,20 +1,21 @@
-import pytest
-from API.services.file_storage import VideoSaver
-import asyncio
+import tempfile
 from io import BytesIO
+from pathlib import Path
 from unittest.mock import Mock
 
+import pytest
+
+from infrastructure.media.temp_files import VideoSaver
+
+
 @pytest.mark.asyncio
-async def test_file_creates_file(tmp_path):
+async def test_file_creates_file(tmp_path, monkeypatch):
+    monkeypatch.setattr(tempfile, "tempdir", str(tmp_path))
     content = b"this is a test"
+    file = Mock(file=BytesIO(content))
 
-    file = Mock()
-    file.file = BytesIO(content)
-    
-    path = tmp_path / "test.mp4"
+    path = Path(await VideoSaver().save_temp_file(file))
 
-    saver = VideoSaver()
-    await saver.save_file(file, str(path))
-
+    assert path.parent == tmp_path
+    assert path.suffix == ".mp4"
     assert path.read_bytes() == content
-

@@ -1,6 +1,7 @@
 import os
 import subprocess
 
+
 def generate_thumbnail(
     file_path: str,
     output_path: str,

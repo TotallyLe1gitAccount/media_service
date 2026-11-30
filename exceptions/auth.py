@@ -1,5 +1,6 @@
 from exceptions.core import AppError
 
+
 class UserAlreadyExistsError(AppError):
     status_code = 409
     code = "user_already_exists"

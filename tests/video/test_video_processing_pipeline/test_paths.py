@@ -1,9 +1,7 @@
-import pytest
 import re
-from API.utils.path_generator import (
-    generate_processed_path, 
-    generate_raw_path
-    )
+
+from API.utils.path_generator import generate_processed_path, generate_raw_path
+
 
 def test_generate_raw__path():
     pattern = r"uploads/raw/[0-9a-fA-F-]{36}\.mp4"

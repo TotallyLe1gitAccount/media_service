@@ -1,20 +1,23 @@
-import pytest
-from API.services.validators.validation import VideoValidator, MAX_FILE_SIZE
 from io import BytesIO
-from starlette.datastructures import UploadFile
-import asyncio
 from unittest.mock import patch
+
+import pytest
+from starlette.datastructures import UploadFile
+
+from domain.video_validation import MAX_FILE_SIZE
 from exceptions.validation import (
-    VideoFileTooBigError, 
+    FpsTooHighError,
     InvalidContentError,
+    InvalidContentTypeError,
     ResolutionTooHighError,
     ResolutionTooLowError,
+    VideoFileTooBigError,
     VideoStreamNotFoundError,
-    InvalidContentTypeError,
-    FpsTooHighError,
     VideoTooLongError,
-    VideoTooShortError
+    VideoTooShortError,
 )
+from infrastructure.media.validator import VideoValidator
+
 
 def video_update(duration=120.5, **video_updates):
     video = {
@@ -42,33 +45,35 @@ def mock_service():
     return VideoValidator()
 
 #SIZE TESTS 
+@pytest.mark.asyncio
 @pytest.mark.parametrize("size", [
     1024,
     0,
     MAX_FILE_SIZE
 ])
-def test_validate_file_size(mock_service, size):
+async def test_validate_file_size(mock_service, size):
     file = make_upload_file(size)
-    result = mock_service.validate_size(file)
+    result = await mock_service.validate_size(file)
 
     assert result is True
 
-def test_validate_file_size_too_large(mock_service):
+@pytest.mark.asyncio
+async def test_validate_file_size_too_large(mock_service):
     file = make_upload_file(MAX_FILE_SIZE + 1)
 
     with pytest.raises(VideoFileTooBigError):
-        mock_service.validate_size(file)
+        await mock_service.validate_size(file)
 
 #CONTENT TESTS
 @pytest.mark.asyncio
-@patch("API.services.validators.validation.magic.from_buffer")
+@patch("infrastructure.media.validator.magic.from_buffer")
 async def test_validate_file_content(mock_magic, mock_service):
     mock_magic.return_value = "video/mp4"
 
     file = make_upload_file(2048)
     result = await mock_service.validate_content(file)
 
-    assert result == (True)
+    assert result
 
     mock_magic.return_value = "text/plain"
     file.file.seek(0)

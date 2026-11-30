@@ -1,9 +1,10 @@
-from database.models import Video
-from database.models import VideoStatus
-from API.services.processing.video_state import can_transition
+
+from sqlalchemy import delete, select, update
 from sqlalchemy.orm import Session
-from sqlalchemy import select, delete, update
-from typing import Optional
+
+from database.models import Video
+from domain.video import VideoStatus, can_transition
+
 
 class VideoCRUD:
     def create_video(

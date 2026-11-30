@@ -1,29 +1,44 @@
 from functools import lru_cache
-from API.services.video_service import VideoService
-from API.services.validators.validation import VideoValidator
-from API.services.processing.video_normalization import VideoNormalizer
-from API.services.file_storage import VideoSaver
-from API.services.file_service import FileService
-from database.repositories.video import VideoCRUD as VideoRepo
+from typing import Annotated
+
+from fastapi import Depends
+from sqlalchemy.orm import Session
+
+from application.video import VideoService
+from database.adapters import SqlAlchemyVideoRepository
+from database.core import get_db
+from database.repositories.video import VideoCRUD
+from infrastructure.media.maintenance import FileService
+from infrastructure.media.processor import FFmpegProcessor
+from infrastructure.media.temp_files import VideoSaver
+from infrastructure.media.validator import VideoValidator
+from infrastructure.video_storage import ThreadedVideoStorage
 from storage.storage import YandexStorage
 
+
 @lru_cache
-def get_video_service() -> VideoService:
-        return VideoService(
+def get_video_storage() -> ThreadedVideoStorage:
+    return ThreadedVideoStorage(YandexStorage())
+
+
+@lru_cache
+def get_video_repo() -> VideoCRUD:
+    return VideoCRUD()
+
+
+def get_video_service(
+    db: Annotated[Session, Depends(get_db)],
+    repo: Annotated[VideoCRUD, Depends(get_video_repo)],
+    storage: Annotated[ThreadedVideoStorage, Depends(get_video_storage)],
+) -> VideoService:
+    return VideoService(
         validator=VideoValidator(),
-        normalizer=VideoNormalizer(),
-        saver=VideoSaver(),
-        repo=VideoRepo(),
-        storage=YandexStorage()
+        processor=FFmpegProcessor(),
+        files=VideoSaver(),
+        repo=SqlAlchemyVideoRepository(db, repo),
+        storage=storage,
     )
 
-@lru_cache
-def get_video_repo() -> VideoRepo:
-        return VideoRepo()
 
-@lru_cache
-def get_file_service() -> FileService:
-        return FileService(
-                repo=VideoRepo(),
-                directory="uploads"
-        )
+def get_file_service(db: Annotated[Session, Depends(get_db)]) -> FileService:
+    return FileService(db=db, repo=VideoCRUD(), directory="uploads")

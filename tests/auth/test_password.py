@@ -1,5 +1,7 @@
 import pytest
+
 from auth.security import hash_password, verify_password
+
 
 def test_hash_password_not_equals_password():
     password = "foo"

@@ -1,9 +1,10 @@
-import pytest
-import subprocess
-from API.services.processing.video_normalization import VideoNormalizer
-import subprocess
 import os
+import subprocess
 from unittest.mock import patch
+
+import pytest
+
+from infrastructure.media.video_normalization import VideoNormalizer
 
 
 def generate_fake_video(path):

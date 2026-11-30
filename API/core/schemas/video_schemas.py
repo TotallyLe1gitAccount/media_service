@@ -2,7 +2,8 @@ from datetime import datetime
 
 from pydantic import AliasChoices, BaseModel, ConfigDict, Field
 
-from database.models import VideoStatus
+from domain.video import VideoStatus
+
 
 class VideoBase(BaseModel):
     pass

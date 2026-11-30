@@ -1,6 +1,8 @@
 from fastapi import Request
 from fastapi.responses import JSONResponse
+
 from exceptions.core import AppError
+
 
 async def app_error_handler(
         request: Request,

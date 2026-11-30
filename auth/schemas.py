@@ -2,6 +2,7 @@ from datetime import datetime
 
 from pydantic import BaseModel, ConfigDict, EmailStr
 
+
 class RegisterRequest(BaseModel):
     username: str
     email: EmailStr

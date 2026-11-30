@@ -1,5 +1,6 @@
 from typing import Protocol
 
+
 class Storage(Protocol):
     def upload(self, file_path: str, key: str) -> None:
         ...

@@ -1,6 +1,9 @@
-import pytest
-from auth.security import generate_access_token, decode_token
 from datetime import datetime, timedelta, timezone
+
+import pytest
+
+from auth.security import decode_token, generate_access_token
+
 
 @pytest.fixture
 def token_data():
