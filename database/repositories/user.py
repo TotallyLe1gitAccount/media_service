@@ -1,7 +1,10 @@
-from database.models import User
-from sqlalchemy.orm import Session
-from sqlalchemy import select, delete
 from typing import Optional
+
+from sqlalchemy import delete, select
+from sqlalchemy.orm import Session
+
+from database.models import User
+
 
 class UserCRUD:
     def create_user(self, db: Session, username: str, email: str, password_hash: str):
@@ -60,7 +63,6 @@ class UserCRUD:
         return db.scalar(
             select(User).where(User.username == username)
         )
-
 
     def get_users(self, db: Session, limit=1000):
         return db.scalars(

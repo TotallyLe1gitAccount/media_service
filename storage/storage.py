@@ -7,8 +7,8 @@ import boto3
 if TYPE_CHECKING:
     from mypy_boto3_s3 import S3Client
 
-from storage.domain import Storage
 from config import settings
+from storage.domain import Storage
 
 
 class YandexStorage(Storage):

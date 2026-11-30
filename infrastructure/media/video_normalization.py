@@ -1,6 +1,7 @@
-import subprocess
 import json
 import os
+import subprocess
+
 
 class VideoNormalizer:
     def normalize_video(self, file_path : str,

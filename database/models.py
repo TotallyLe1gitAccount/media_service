@@ -1,18 +1,14 @@
-from sqlalchemy import String, func, ForeignKey, Enum, DateTime
 from datetime import datetime
-from sqlalchemy.orm import DeclarativeBase, mapped_column, Mapped, relationship
-from enum import StrEnum
+
+from sqlalchemy import DateTime, Enum, ForeignKey, String, func
+from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, relationship
+
+from domain.video import VideoStatus as VideoStatus
+
 
 class Base(DeclarativeBase):
     pass
 
-
-class VideoStatus(StrEnum):
-    PROCESSING = "processing"
-    UPLOADED = "uploaded"
-    PROCESSED = "processed"
-    FAILED = "failed"
-    
 
 class Video(Base):
     __tablename__ = "videos"

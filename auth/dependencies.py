@@ -1,41 +1,41 @@
-from fastapi.security import OAuth2PasswordBearer
+from typing import Annotated
+
 from fastapi import Depends, HTTPException, status
+from fastapi.security import OAuth2PasswordBearer
 from sqlalchemy.orm import Session
-from auth.security import decode_token
-from auth.service import AuthService
-from database.core import get_db
-from database.models import User
-from database.repositories.user import UserCRUD as repo
 
-oauth2_scheme = OAuth2PasswordBearer(
-    tokenUrl="auth/login"
+from application.auth import (
+    AuthenticatedUserNotFoundError,
+    AuthService,
+    InvalidAccessTokenError,
 )
+from application.auth_ports import UserAccount
+from database.adapters import SqlAlchemyUserRepository
+from database.core import get_db
+from database.repositories.user import UserCRUD
+from infrastructure.auth_security import AuthSecurityAdapter
 
-def get_current_user(
-        token: str = Depends(oauth2_scheme),
-        db: Session = Depends(get_db)
-):
-    payload = decode_token(token)
-    if payload is None:
-        raise HTTPException(
-            status_code=status.HTTP_401_UNAUTHORIZED,
-            detail="invalid token"
-        )
+oauth2_scheme = OAuth2PasswordBearer(tokenUrl="auth/login")
 
-    user_id =int(payload.get("sub"))
-    user = db.get(User, user_id)
-
-    if user is None:
-        raise HTTPException(
-            status_code=status.HTTP_401_UNAUTHORIZED,
-            detail="user not found"
-            )
-
-    return user
 
 def get_auth_service(
-    db = Depends(get_db),
-    repository = Depends(repo)
-):
-    return AuthService(db, repository)
+    db: Annotated[Session, Depends(get_db)],
+    repository: Annotated[UserCRUD, Depends(UserCRUD)],
+) -> AuthService:
+    return AuthService(SqlAlchemyUserRepository(db, repository), AuthSecurityAdapter())
 
+
+async def get_current_user(
+    token: Annotated[str, Depends(oauth2_scheme)],
+    service: Annotated[AuthService, Depends(get_auth_service)],
+) -> UserAccount:
+    try:
+        return await service.current_user(token)
+    except InvalidAccessTokenError:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED, detail="invalid token"
+        ) from None
+    except AuthenticatedUserNotFoundError:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED, detail="user not found"
+        ) from None

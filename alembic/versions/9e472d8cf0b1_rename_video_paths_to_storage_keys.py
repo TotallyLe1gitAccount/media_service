@@ -6,7 +6,6 @@ Revises: f517d604aebf
 
 from alembic import op
 
-
 revision = "9e472d8cf0b1"
 down_revision = "f517d604aebf"
 branch_labels = None

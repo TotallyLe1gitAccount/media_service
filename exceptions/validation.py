@@ -1,5 +1,6 @@
 from exceptions.core import AppError
 
+
 class VideoStreamNotFoundError(AppError):
     status_code = 404
     code = "video_stream_not_found"
