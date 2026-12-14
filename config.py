@@ -6,6 +6,7 @@ class AppSettings(BaseSettings):
     database_url_local : str | None = None
     secret_key : str
     mode : str
+    redis_url: str = "redis://127.0.0.1:6379/0"
 
     #login
     algorithm: str = "HS256"

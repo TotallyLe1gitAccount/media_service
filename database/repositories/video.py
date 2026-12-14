@@ -27,7 +27,6 @@ class VideoCRUD:
         
         db.add(video)
         db.commit()
-        db.refresh(video)
         
         return video
 
@@ -46,15 +45,20 @@ class VideoCRUD:
         db.execute(stmt)
         db.commit()
 
-    def update_status(self, db: Session, id: int, old_status: VideoStatus, new_status: VideoStatus):
-        stmt = update(Video).where(Video.id == id)
-        if can_transition(old_status, new_status):
-            updated_status = {"status": new_status}
-            stmt = stmt.values(**updated_status)
-            result = db.execute(stmt)
-            db.commit()
+    def update_status(
+        self, db: Session, id: int, old_status: VideoStatus, new_status: VideoStatus
+    ) -> bool:
+        if not can_transition(old_status, new_status):
+            return False
 
-            return result.rowcount == 1
+        stmt = (
+            update(Video)
+            .where(Video.id == id, Video.status == old_status)
+            .values(status=new_status)
+        )
+        result = db.execute(stmt)
+        db.commit()
+        return result.rowcount == 1
 
     def get_processed_videos(self, db: Session, limit: int = 1000):
         return db.scalars(
@@ -66,10 +70,10 @@ class VideoCRUD:
         video_id: int,
         processed_key: str,
         thumbnail_key: str,
-    ):
+    ) -> bool:
         stmt = (
             update(Video)
-            .where(Video.id == video_id)
+            .where(Video.id == video_id, Video.status == VideoStatus.PROCESSING)
             .values(
                 processed_key=processed_key,
                 thumbnail_key=thumbnail_key,
@@ -77,8 +81,9 @@ class VideoCRUD:
             )
         )
 
-        db.execute(stmt)
+        result = db.execute(stmt)
         db.commit()
+        return result.rowcount == 1
 
     def get_video_by_raw_path(self, db: Session, raw_path: str):
         return db.scalar(

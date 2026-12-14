@@ -11,5 +11,10 @@ class DeletePermissionDeniedError(AppError):
     code = "permissions_denied"
 
 
+class VideoQueueUnavailableError(AppError):
+    status_code = 503
+    code = "video_queue_unavailable"
+
+
 class InvalidStatusTransition(AppError):
     pass

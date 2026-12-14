@@ -1,8 +1,9 @@
+from sqlalchemy import Connection
 from sqlalchemy.exc import InvalidRequestError
 from sqlalchemy.orm import Session
 
 from application.auth_ports import UserAccount
-from application.video_ports import VideoDetails
+from application.video_ports import VideoDetails, VideoForProcessing
 from database.models import User, Video
 from database.repositories.user import UserCRUD
 from database.repositories.video import VideoCRUD
@@ -61,10 +62,23 @@ class SqlAlchemyVideoRepository:
 
     async def update_processed_video(
         self, video_id: int, processed_key: str, thumbnail_key: str
-    ) -> None:
-        await run_blocking(
-            self.crud.update_processed_video, self.db, video_id, processed_key, thumbnail_key
+    ) -> bool:
+        return await run_blocking(
+            self.crud.update_processed_video,
+            self.db,
+            video_id,
+            processed_key,
+            thumbnail_key,
         )
+
+    async def get_video_for_processing(self, video_id: int) -> VideoForProcessing | None:
+        def read() -> VideoForProcessing | None:
+            video = self.db.get(Video, video_id, populate_existing=True)
+            if video is None:
+                return None
+            return VideoForProcessing(raw_key=video.raw_key, status=video.status)
+
+        return await run_blocking(read)
 
     async def refresh_video(self, video_id: int) -> VideoDetails:
         def refresh() -> VideoDetails:
@@ -77,6 +91,10 @@ class SqlAlchemyVideoRepository:
 
     async def rollback(self) -> None:
         await run_blocking(self.db.rollback)
+        connection = self.db.bind
+        if isinstance(connection, Connection) and connection.invalidated:
+            # Reconnecting would let a worker write without its advisory lock.
+            raise InvalidRequestError("The session's database connection was lost")
 
     async def get_video(self, video_id: int) -> VideoDetails | None:
         def read() -> VideoDetails | None:
