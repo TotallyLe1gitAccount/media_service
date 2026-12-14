@@ -3,24 +3,31 @@ import datetime
 import jwt
 from pwdlib import PasswordHash
 
-from config import settings
+from config import get_settings
 from infrastructure.threading import run_blocking
 
 
 def generate_access_token(token_data: dict) -> str:
+    settings = get_settings()
     to_encode = token_data.copy()
     expired = datetime.datetime.now(datetime.timezone.utc) + datetime.timedelta(
         minutes=settings.access_token_expire_minutes
     )
     to_encode.update({"exp": expired})
-    return jwt.encode(to_encode, settings.secret_key, settings.algorithm)
+    return jwt.encode(
+        to_encode, settings.secret_key.get_secret_value(), settings.algorithm
+    )
 
 
 def decode_token(token: str) -> dict | None:
+    settings = get_settings()
     try:
-        return jwt.decode(token, settings.secret_key, algorithms=[settings.algorithm])
-    except Exception as error:
-        print("JWT ERROR:", repr(error))
+        return jwt.decode(
+            token,
+            settings.secret_key.get_secret_value(),
+            algorithms=[settings.algorithm],
+        )
+    except jwt.InvalidTokenError:
         return None
 
 

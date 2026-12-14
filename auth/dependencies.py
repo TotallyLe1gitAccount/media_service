@@ -2,7 +2,7 @@ from typing import Annotated
 
 from fastapi import Depends, HTTPException, status
 from fastapi.security import OAuth2PasswordBearer
-from sqlalchemy.orm import Session
+from sqlalchemy.ext.asyncio import AsyncSession
 
 from application.auth import (
     AuthenticatedUserNotFoundError,
@@ -19,7 +19,7 @@ oauth2_scheme = OAuth2PasswordBearer(tokenUrl="auth/login")
 
 
 def get_auth_service(
-    db: Annotated[Session, Depends(get_db)],
+    db: Annotated[AsyncSession, Depends(get_db)],
     repository: Annotated[UserCRUD, Depends(UserCRUD)],
 ) -> AuthService:
     return AuthService(SqlAlchemyUserRepository(db, repository), AuthSecurityAdapter())

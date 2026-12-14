@@ -3,10 +3,10 @@ from functools import lru_cache
 from typing import Annotated
 
 from fastapi import Depends
-from sqlalchemy.orm import Session
+from sqlalchemy.ext.asyncio import AsyncSession
 
 from application.video import VideoService
-from config import settings
+from config import get_settings
 from database.adapters import SqlAlchemyVideoRepository
 from database.core import get_db
 from database.repositories.video import VideoCRUD
@@ -30,12 +30,14 @@ def get_video_repo() -> VideoCRUD:
 
 
 async def get_video_job_queue() -> AsyncIterator[RedisVideoQueue]:
-    async with create_redis_client(settings.redis_url) as client:
+    async with create_redis_client(
+        get_settings().redis_url.get_secret_value()
+    ) as client:
         yield RedisVideoQueue(client)
 
 
 def get_video_service(
-    db: Annotated[Session, Depends(get_db)],
+    db: Annotated[AsyncSession, Depends(get_db)],
     repo: Annotated[VideoCRUD, Depends(get_video_repo)],
     storage: Annotated[ThreadedVideoStorage, Depends(get_video_storage)],
 ) -> VideoService:
@@ -48,5 +50,5 @@ def get_video_service(
     )
 
 
-def get_file_service(db: Annotated[Session, Depends(get_db)]) -> FileService:
+def get_file_service(db: Annotated[AsyncSession, Depends(get_db)]) -> FileService:
     return FileService(db=db, repo=VideoCRUD(), directory="uploads")
