@@ -9,7 +9,7 @@ class VideoStatus(StrEnum):
 
 
 ALLOWED_TRANSITIONS: dict[VideoStatus, set[VideoStatus]] = {
-    VideoStatus.UPLOADED: {VideoStatus.PROCESSING},
+    VideoStatus.UPLOADED: {VideoStatus.PROCESSING, VideoStatus.FAILED},
     VideoStatus.PROCESSING: {VideoStatus.PROCESSED, VideoStatus.FAILED},
     VideoStatus.FAILED: {VideoStatus.PROCESSING},
     VideoStatus.PROCESSED: set(),

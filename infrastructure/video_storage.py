@@ -9,5 +9,8 @@ class ThreadedVideoStorage:
     async def upload(self, path: str, key: str) -> None:
         await run_blocking(self.storage.upload, path, key)
 
+    async def download(self, key: str, destination: str) -> None:
+        await run_blocking(self.storage.download, key, destination)
+
     async def delete(self, key: str) -> None:
         await run_blocking(self.storage.delete, key)

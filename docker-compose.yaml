@@ -1,6 +1,7 @@
 services:
   app:
     build: .
+    image: media-service:local
     ports:
       - "8000:8000"
     volumes:
@@ -10,10 +11,48 @@ services:
     depends_on:
       db:
         condition: service_healthy
+      redis:
+        condition: service_healthy
     env_file:
       - .env
+    environment:
+    #MOVE TO .ENV
+      REDIS_URL: redis://redis:6379/0
     restart: on-failure
-      
+    healthcheck:
+      test:
+        - CMD
+        - python
+        - -c
+        - "from urllib.request import urlopen; urlopen('http://127.0.0.1:8000/openapi.json', timeout=2).close()"
+      interval: 5s
+      timeout: 3s
+      retries: 10
+      start_period: 30s
+
+  worker:
+    image: media-service:local
+    pull_policy: never
+    command: ["python", "-m", "infrastructure.video_worker"]
+    init: true
+    stop_grace_period: 60s
+    volumes:
+      - .:/app
+    networks:
+      - media-service-networks
+    depends_on:
+      app:
+        condition: service_healthy
+      db:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    env_file:
+      - .env
+    environment:
+        REDIS_URL: ${REDIS_URL}
+    restart: on-failure
+
   db:
     image: postgres:17
     container_name: media-service-db
@@ -23,10 +62,9 @@ services:
 
     networks:
       - media-service-networks
-
     volumes:
       - pgdata:/var/lib/postgresql/data
-     
+
     environment:
       POSTGRES_USER: postgres
       POSTGRES_PASSWORD: 1111
@@ -39,8 +77,25 @@ services:
       retries: 3
       start_period: 30s
 
+  redis:
+    image: redis:7.4-alpine
+    command: ["redis-server", "--appendonly", "yes", "--appendfsync", "always"]
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:6379:6379"
+    volumes:
+      - redisdata:/data
+    networks:
+      - media-service-networks
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 5
+
 networks:
   media-service-networks:
 
 volumes:
   pgdata:
+  redisdata:

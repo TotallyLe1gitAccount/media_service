@@ -16,6 +16,16 @@ class VideoDetails:
     status: VideoStatus
 
 
+@dataclass(frozen=True, slots=True)
+class VideoForProcessing:
+    raw_key: str
+    status: VideoStatus
+
+
+class VideoJobQueue(Protocol):
+    async def enqueue(self, video_id: int) -> None: ...
+
+
 class UploadSource(Protocol):
     @property
     def filename(self) -> str | None: ...
@@ -48,6 +58,7 @@ class VideoFiles(Protocol):
 
 class VideoStorage(Protocol):
     async def upload(self, path: str, key: str) -> None: ...
+    async def download(self, key: str, destination: str) -> None: ...
     async def delete(self, key: str) -> None: ...
 
 
@@ -70,8 +81,11 @@ class VideoRepository(Protocol):
 
     async def update_processed_video(
         self, video_id: int, processed_key: str, thumbnail_key: str
-    ) -> None: ...
+    ) -> bool: ...
 
+    async def get_video_for_processing(
+        self, video_id: int
+    ) -> VideoForProcessing | None: ...
     async def refresh_video(self, video_id: int) -> VideoDetails: ...
     async def rollback(self) -> None: ...
     async def get_video(self, video_id: int) -> VideoDetails | None: ...
