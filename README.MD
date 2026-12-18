@@ -1,17 +1,38 @@
-# Mini YouTube API
+# Media Service
 
-## Description
-A simple FastAPI project for uploading and streaming videos.
+Backend service for uploading, validating and managing video files built with FastAPI.
 
 ## Features
-- Upload video files
-- List uploaded videos
-- Process videos and generate thumbnails
 
-## Tech Stack
-- FastAPI
-- Uvicorn
-- Python
+- Register users and manage sessions with JWTs and rotating refresh tokens.
+- Upload, list, inspect and delete videos through the REST API.
+- Check file contents with libmagic and extract video metadata with FFprobe.
+- Process videos and generate thumbnails with FFmpeg in a Celery worker.
+- Store video metadata in PostgreSQL and media files in S3-compatible storage.
+
+## Tech stack
+
+- Backend — Python 3.12–3.13, FastAPI, Pydantic, Uvicorn
+- Database — PostgreSQL, SQLAlchemy, asyncpg, Alembic
+- Background processing — Celery, Redis, FFmpeg, FFprobe, libmagic
+- Storage — boto3, S3, MinIO
+- Testing and tools — pytest, pytest-asyncio, Ruff, Git, Docker Compose
+
+## Project structure
+
+```text
+API/             Video routes, schemas and dependencies
+auth/            Authentication routes and sessions
+application/     Use cases and interfaces
+domain/          Validation and video state transitions
+database/        SQLAlchemy models and repositories
+alembic/         Database migrations
+infrastructure/  Media processing, task publishing and worker
+storage/         S3 adapter and local bucket setup
+tests/           Automated tests and local smoke test
+celery_app.py    Celery configuration and periodic tasks
+main.py          FastAPI entry point
+```
 
 ## How to run
 
@@ -39,7 +60,7 @@ seconds) to fit PostgreSQL's connection budget.
 If the database was created by an older app version without Alembic, compare
 its full schema with the matching Alembic revision before using
 `alembic stamp <revision>`, then run `alembic upgrade head`. For example, a
-schema matching the current ORM and containing the three `*_key` columns
+schema with the three `*_key` columns before the object cleanup migration
 corresponds to `9e472d8cf0b1`.
 
 The path-to-key migration preserves existing values. If those values are local
@@ -107,3 +128,7 @@ python -m ruff format --check .
 ```
 
 Use `python -m ruff format <path>` to format specific files.
+
+## Future improvements
+
+- Add a frontend client.
