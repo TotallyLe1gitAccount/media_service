@@ -19,51 +19,40 @@ class Video(Base):
     processed_key: Mapped[str | None] = mapped_column(String(255), nullable=True)
     owner_id: Mapped[int] = mapped_column(ForeignKey("users.id"), nullable=False)
     created_at: Mapped[datetime] = mapped_column(
-        DateTime(timezone=True),
-        server_default=func.now(),
-        nullable=False) 
-    
+        DateTime(timezone=True), server_default=func.now(), nullable=False
+    )
+
     thumbnail_key: Mapped[str | None] = mapped_column(String(255), nullable=True)
 
     status: Mapped[VideoStatus] = mapped_column(
         Enum(
-            VideoStatus,
-            values_callable=lambda enum: [member.value for member in enum] ),
+            VideoStatus, values_callable=lambda enum: [member.value for member in enum]
+        ),
         default=VideoStatus.UPLOADED,
         nullable=False,
     )
 
-    owner = relationship(
-        "User",
-        back_populates="videos"
-    )
-    
+    owner = relationship("User", back_populates="videos")
+
+
 class User(Base):
     __tablename__ = "users"
 
     id: Mapped[int] = mapped_column(primary_key=True)
-    username: Mapped[str] = mapped_column(
-        String(50),
-        unique=True,
-        nullable=False
-    )
-    email: Mapped[str] = mapped_column(
-        String(255),
-        unique=True,
-        nullable=False
-    )
+    username: Mapped[str] = mapped_column(String(50), unique=True, nullable=False)
+    email: Mapped[str] = mapped_column(String(255), unique=True, nullable=False)
 
-    password_hash: Mapped[str] = mapped_column(
-        String(255),
-        nullable=False
-    )
+    password_hash: Mapped[str] = mapped_column(String(255), nullable=False)
 
-    videos = relationship(
-        "Video",
-        back_populates= "owner"
-    )
+    videos = relationship("Video", back_populates="owner")
 
     created_at: Mapped[datetime] = mapped_column(
-        DateTime(timezone=True),
-        server_default=func.now(),
-        nullable=False) 
+        DateTime(timezone=True), server_default=func.now(), nullable=False
+    )
+
+
+class ObjectCleanup(Base):
+    __tablename__ = "object_cleanup"
+
+    key: Mapped[str] = mapped_column(String(255), primary_key=True)
+    attempts: Mapped[int] = mapped_column(server_default="0")

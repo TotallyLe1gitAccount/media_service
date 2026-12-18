@@ -1,10 +1,14 @@
 from collections.abc import Sequence
+from pathlib import PurePosixPath
 
-from sqlalchemy import delete, select, update
+from sqlalchemy import delete, select, text, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from database.models import Video
+from database.models import ObjectCleanup, Video
 from domain.video import VideoStatus, can_transition
+from exceptions.video import LegacyVideoError, VideoBusyError, VideoNotFoundError
+
+VIDEO_LOCK_NAMESPACE = 0x4D454449
 
 
 class VideoCRUD:
@@ -37,6 +41,25 @@ class VideoCRUD:
         return (await db.scalars(select(Video).limit(limit))).all()
 
     async def delete_video(self, db: AsyncSession, id: int) -> None:
+        if not await db.scalar(
+            text("SELECT pg_try_advisory_xact_lock(:ns, :id)"),
+            {"ns": VIDEO_LOCK_NAMESPACE, "id": id},
+        ):
+            raise VideoBusyError()
+        video = await db.get(Video, id, populate_existing=True, with_for_update=True)
+        if video is None:
+            raise VideoNotFoundError()
+        if not video.raw_key.startswith("videos/"):
+            raise LegacyVideoError()
+        prefix = PurePosixPath(video.raw_key).parent
+        keys = {
+            video.raw_key,
+            video.processed_key,
+            video.thumbnail_key,
+            str(prefix / "processed.mp4"),
+            str(prefix / "thumbnail.png"),
+        }
+        db.add_all(ObjectCleanup(key=key) for key in keys if key)
         await db.execute(delete(Video).where(Video.id == id))
         await db.commit()
 

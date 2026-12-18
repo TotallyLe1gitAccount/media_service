@@ -90,17 +90,12 @@ class VideoService:
 
     async def delete_video(self, video_id: int, user_id: int) -> None:
         video = await self.repo.get_video_for_deletion(video_id)
-        # The legacy delete path checks ownership before checking for a missing row.
-        if user_id != getattr(video, "owner_id"):
+        if video is None:
+            raise VideoNotFoundError()
+        if user_id != video.owner_id:
             raise DeletePermissionDeniedError()
 
-        if not video:
-            raise VideoNotFoundError()
-
-        await self.files.delete_local_files(video)
         await self.repo.delete_video(video_id)
-        await self.storage.delete(key=f"videos/{video.id}/processed.mp4")
-        await self.storage.delete(key=f"videos/{video.id}/thumbnail.png")
 
     async def show_video(self, video_id: int) -> VideoDetails:
         video = await self.repo.get_video(video_id)
