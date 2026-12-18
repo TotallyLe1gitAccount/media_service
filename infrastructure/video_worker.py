@@ -1,28 +1,25 @@
 import asyncio
 import logging
-import signal
-import sys
-from socket import gethostname
-from uuid import uuid4
 
-from sqlalchemy import text
+from sqlalchemy import select, text
 from sqlalchemy.exc import InvalidRequestError
 from sqlalchemy.ext.asyncio import AsyncConnection
 from sqlalchemy.sql.elements import TextClause
 
 from application.video_processing import VideoProcessingService
+from celery_app import celery_app
 from config import get_settings
 from database.adapters import SqlAlchemyVideoRepository
 from database.core import engine, session_factory
-from database.repositories.video import VideoCRUD
+from database.models import ObjectCleanup
+from database.repositories.video import VIDEO_LOCK_NAMESPACE, VideoCRUD
 from infrastructure.media.processor import FFmpegProcessor
 from infrastructure.media.temp_files import VideoSaver
-from infrastructure.video_queue import RedisVideoQueue, create_redis_client
 from infrastructure.video_storage import ThreadedVideoStorage
 from storage.storage import YandexStorage
 
 logger = logging.getLogger(__name__)
-VIDEO_LOCK_NAMESPACE = 0x4D454449
+
 TRY_LOCK = text("SELECT pg_try_advisory_lock(:namespace, :video_id)")
 UNLOCK = text("SELECT pg_advisory_unlock(:namespace, :video_id)")
 
@@ -69,59 +66,49 @@ async def process_job(video_id: int, storage: ThreadedVideoStorage) -> bool:
         return True
 
 
-async def handle_delivery(
-    queue: RedisVideoQueue,
-    storage: ThreadedVideoStorage,
-    message_id: str,
-    fields: dict[str, str],
-) -> None:
+async def cleanup(storage: ThreadedVideoStorage) -> int:
+    async with session_factory.begin() as db:
+        rows = (
+            await db.scalars(
+                select(ObjectCleanup)
+                .order_by(ObjectCleanup.attempts)
+                .limit(20)
+                .with_for_update(skip_locked=True)
+            )
+        ).all()
+        removed = 0
+        for row in rows:
+            try:
+                await storage.delete(row.key)
+            except Exception:
+                row.attempts += 1
+                logger.exception("Will retry deletion of %s", row.key)
+            else:
+                await db.delete(row)
+                removed += 1
+        return removed
+
+
+async def run_task(operation, *args):
     try:
-        video_id = int(fields["video_id"])
-        if not 0 < video_id <= 2**31 - 1:
-            raise ValueError("video_id is outside the database integer range")
-    except (KeyError, ValueError):
-        logger.error("Discarding invalid video task %s", message_id)
-        await queue.acknowledge(message_id)
-        return
-
-    try:
-        completed = await process_job(video_id, storage)
-    except Exception:
-        logger.exception(
-            "Video task %s remains pending for video %s", message_id, video_id
-        )
-        return
-
-    if completed:
-        await queue.acknowledge(message_id)
-
-
-async def run_worker() -> None:
-    stopped = asyncio.Event()
-    if sys.platform != "win32":
-        loop = asyncio.get_running_loop()
-        for signum in (signal.SIGINT, signal.SIGTERM):
-            loop.add_signal_handler(signum, stopped.set)
-
-    consumer = f"{gethostname()}-{uuid4().hex}"
-    settings = get_settings()
-    storage = ThreadedVideoStorage(YandexStorage())
-    try:
-        async with create_redis_client(settings.redis_url.get_secret_value()) as client:
-            queue = RedisVideoQueue(client)
-            await queue.ensure_group()
-            logger.info("Started video worker %s", consumer)
-            while not stopped.is_set():
-                message = await queue.next_message(consumer)
-                if message is not None:
-                    await handle_delivery(queue, storage, *message)
+        return await operation(*args, ThreadedVideoStorage(YandexStorage()))
     finally:
+        # Each prefork task has its own event loop.
         await engine.dispose()
 
 
-if __name__ == "__main__":
-    logging.basicConfig(level=logging.INFO)
-    try:
-        asyncio.run(run_worker())
-    except KeyboardInterrupt:
-        pass
+@celery_app.task(
+    name="media.process",
+    bind=True,
+    autoretry_for=(Exception,),
+    retry_backoff=get_settings().celery_retry_backoff,
+    max_retries=get_settings().celery_max_retries,
+)
+def process_video(self, video_id: int):
+    if not asyncio.run(run_task(process_job, video_id)):
+        raise self.retry(countdown=get_settings().celery_retry_delay)
+
+
+@celery_app.task(name="media.cleanup", ignore_result=True)
+def cleanup_objects():
+    return asyncio.run(run_task(cleanup))

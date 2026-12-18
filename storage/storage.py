@@ -3,6 +3,7 @@ from __future__ import annotations
 from typing import TYPE_CHECKING
 
 import boto3
+from botocore.config import Config
 
 from config import get_settings
 from storage.domain import Storage
@@ -17,6 +18,9 @@ class YandexStorage(Storage):
         self.bucket_name = settings.s3_bucket_name
         self.client: S3Client = boto3.client(
             "s3",
+            config=Config(
+                connect_timeout=4, read_timeout=30, retries={"max_attempts": 2}
+            ),
             endpoint_url=str(settings.s3_endpoint_url),
             region_name=settings.s3_region,
             aws_access_key_id=settings.s3_access_key.get_secret_value(),
