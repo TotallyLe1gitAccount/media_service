@@ -104,3 +104,17 @@ async def test_queue_failure_marks_unclaimed_video_failed_and_preserves_raw(pipe
     )
     p.storage.delete.assert_not_awaited()
     assert not p.raw.exists()
+
+
+async def test_delete_requires_owner(pipeline):
+    from exceptions.video import DeletePermissionDeniedError, VideoNotFoundError
+
+    pipeline.repo.get_video_for_deletion.return_value = None
+    with pytest.raises(VideoNotFoundError):
+        await pipeline.service.delete_video(17, 1)
+    pipeline.repo.get_video_for_deletion.return_value = SimpleNamespace(owner_id=2)
+    with pytest.raises(DeletePermissionDeniedError):
+        await pipeline.service.delete_video(17, 1)
+    pipeline.repo.delete_video.assert_not_awaited()
+    await pipeline.service.delete_video(17, 2)
+    pipeline.repo.delete_video.assert_awaited_once_with(17)
