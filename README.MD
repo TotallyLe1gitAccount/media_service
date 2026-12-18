@@ -6,7 +6,7 @@ A simple FastAPI project for uploading and streaming videos.
 ## Features
 - Upload video files
 - List uploaded videos
-- Stream video content
+- Process videos and generate thumbnails
 
 ## Tech Stack
 - FastAPI
@@ -15,6 +15,95 @@ A simple FastAPI project for uploading and streaming videos.
 
 ## How to run
 
+Copy `.env.example` to `.env` and fill in the credentials. Environment
+variables take precedence over `.env`. Use `MODE=DEV` for the diagnostic
+routes. The default `MODE=PROD` requires a JWT secret of at least 32 bytes
+for HS256, 48 for HS384, or 64 for HS512.
+
 ```bash
 pip install -r requirements.txt
+alembic upgrade head
 uvicorn main:app --reload
+```
+
+Set `DATABASE_URL` to the PostgreSQL database used by the API, worker and
+Alembic. A standard `postgresql://` URL is accepted alongside
+`postgresql+asyncpg://`. To verify the PostgreSQL server certificate and
+hostname, use `?sslmode=verify-full` with a trusted CA. The Docker startup
+command runs the upgrade before Uvicorn.
+
+Each API or worker process has its own connection pool. Set `DB_POOL_SIZE`
+(default 5), `DB_MAX_OVERFLOW` (default 10) and `DB_POOL_TIMEOUT` (default 30
+seconds) to fit PostgreSQL's connection budget.
+
+If the database was created by an older app version without Alembic, compare
+its full schema with the matching Alembic revision before using
+`alembic stamp <revision>`, then run `alembic upgrade head`. For example, a
+schema matching the current ORM and containing the three `*_key` columns
+corresponds to `9e472d8cf0b1`.
+
+The path-to-key migration preserves existing values. If those values are local
+paths, copy the files to object storage and update the corresponding values
+with their object keys before relying on them for media access.
+
+## Local Docker Desktop
+
+Copy .env.example to .env on first setup. Set SECRET_KEY and a URL-safe
+POSTGRES_PASSWORD. Existing PostgreSQL volumes require their original credentials.
+The database and Redis URLs expand from the variables above them in .env.
+Keep POSTGRES_HOST=db and REDIS_HOST=redis inside Compose. The local override
+keeps PostgreSQL internal. Recreate services with compose up -d after edits.
+
+    docker compose -f docker-compose.yaml -f compose.local.yaml up -d --build
+    docker compose -f docker-compose.yaml -f compose.local.yaml logs -f worker
+    docker compose -f docker-compose.yaml -f compose.local.yaml exec app python -m tests.smoke_local
+
+Open http://localhost:8000/docs. The local override uses MinIO on the internal
+network, separate PostgreSQL and Redis volumes, and DEV cookies. Do not mix the
+two Compose configurations during a run. The smoke test creates a random test
+user, generates an H.264 clip, checks rotation and logout, and waits for S3
+cleanup. The test user remains in the local database.
+
+For external S3 use docker compose up -d --build with the correct S3 settings
+and DATABASE_URL pointing to db:5432. The original pgdata volume is used.
+Drain old Redis Streams jobs before switching an existing installation.
+
+## Sessions
+
+Register via POST /auth/register, then POST /auth/login with email and password.
+The client receives an access JWT in JSON plus two HttpOnly SameSite=Strict
+cookies. Use the same origin or send the access token as a Bearer credential.
+POST /auth/refresh rotates the opaque refresh secret atomically in Redis.
+POST /auth/logout revokes the session. Access lasts 30 minutes and refresh
+lasts 30 days by default, renewed on rotation. PROD requires HTTPS for cookies.
+Existing JWTs without a session ID require a fresh login.
+
+## Background video processing
+
+POST /videos/upload validates metadata and stores an original in S3. Follow
+GET /videos/{video_id} until processed or failed. The processed_path is an
+object key. Compose runs Celery with Redis databases 0 (broker), 1 (results)
+and 2 (sessions). The media.process task uses FFmpeg and a PostgreSQL advisory
+lock. Publication failure returns 503 and marks the row failed. A crash between
+commit and publication can leave an uploaded row. After confirming no active
+job, republish with celery -A celery_app:celery_app call media.process --args='[42]'
+using the affected ID. The original is retained until owner deletion.
+
+DELETE /videos/{video_id} removes the row and queues its object keys in the
+same transaction. A busy or legacy local video returns 409. Every 30 seconds
+Celery Beat schedules media.cleanup for up to 20 keys. S3 failures remain
+queued for retry. The local worker embeds Beat, so run only one such scheduler.
+No blanket purge of failed uploads, old local paths or unrelated objects runs.
+
+Run .venv/Scripts/python.exe -m pytest -q for unit tests.
+
+## Linting and formatting
+
+Run both checks from the project root with the virtual environment active.
+
+```bash
+python -m ruff check .
+python -m ruff format --check .
+```
+
+Use `python -m ruff format <path>` to format specific files.
