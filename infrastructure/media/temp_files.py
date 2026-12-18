@@ -3,7 +3,7 @@ import shutil
 import tempfile
 from pathlib import Path
 
-from application.video_ports import UploadSource, VideoIdentity
+from application.video_ports import UploadSource
 from infrastructure.threading import run_blocking
 
 
@@ -28,16 +28,3 @@ class VideoSaver:
 
     def remove_temp_file(self, path: str) -> None:
         Path(path).unlink(missing_ok=True)
-
-    async def delete_local_files(self, video: VideoIdentity) -> None:
-        def remove_local_files() -> None:
-            # The legacy delete path still expects the pre-migration attributes.
-            raw_path = getattr(video, "raw_path")
-            if os.path.exists(raw_path):
-                os.remove(raw_path)
-
-            processed_path = getattr(video, "processed_path")
-            if os.path.exists(processed_path):
-                os.remove(processed_path)
-
-        await run_blocking(remove_local_files)

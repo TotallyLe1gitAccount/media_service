@@ -18,3 +18,13 @@ class VideoQueueUnavailableError(AppError):
 
 class InvalidStatusTransition(AppError):
     pass
+
+
+class VideoBusyError(AppError):
+    status_code = 409
+    code = "video_busy"
+
+
+class LegacyVideoError(AppError):
+    status_code = 409
+    code = "legacy_video_requires_migration"
