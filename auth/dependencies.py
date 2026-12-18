@@ -1,7 +1,8 @@
 from typing import Annotated
 
-from fastapi import Depends, HTTPException, status
-from fastapi.security import OAuth2PasswordBearer
+from fastapi import Depends, HTTPException, Request, status
+from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
+from redis.asyncio import Redis
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from application.auth import (
@@ -10,12 +11,14 @@ from application.auth import (
     InvalidAccessTokenError,
 )
 from application.auth_ports import UserAccount
+from auth.security import decode_token
+from auth.sessions import check_origin, get_sessions, session_key
 from database.adapters import SqlAlchemyUserRepository
 from database.core import get_db
 from database.repositories.user import UserCRUD
 from infrastructure.auth_security import AuthSecurityAdapter
 
-oauth2_scheme = OAuth2PasswordBearer(tokenUrl="auth/login")
+oauth2_scheme = HTTPBearer(auto_error=False)
 
 
 def get_auth_service(
@@ -26,10 +29,24 @@ def get_auth_service(
 
 
 async def get_current_user(
-    token: Annotated[str, Depends(oauth2_scheme)],
+    request: Request,
+    credentials: Annotated[HTTPAuthorizationCredentials | None, Depends(oauth2_scheme)],
+    sessions: Annotated[Redis, Depends(get_sessions)],
     service: Annotated[AuthService, Depends(get_auth_service)],
 ) -> UserAccount:
+    if "authorization" in request.headers:
+        token = credentials.credentials if credentials else ""
+    else:
+        check_origin(request)
+        token = request.cookies.get("access_token", "")
     try:
+        payload = decode_token(token)
+        if (
+            not payload
+            or not payload.get("sid")
+            or not await sessions.exists(session_key(payload["sid"]))
+        ):
+            raise InvalidAccessTokenError()
         return await service.current_user(token)
     except InvalidAccessTokenError:
         raise HTTPException(

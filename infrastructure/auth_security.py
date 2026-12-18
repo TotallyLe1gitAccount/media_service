@@ -26,6 +26,7 @@ def decode_token(token: str) -> dict | None:
             token,
             settings.secret_key.get_secret_value(),
             algorithms=[settings.algorithm],
+            options={"require": ["exp", "sub"]},
         )
     except jwt.InvalidTokenError:
         return None

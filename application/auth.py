@@ -36,7 +36,7 @@ class AuthService:
             password_hash=hashed_password,
         )
 
-    async def login(self, email: str, password: str) -> AccessToken:
+    async def authenticate(self, email: str, password: str) -> UserAccount:
         user = await self.repo.get_user_by_email(email=email)
         if user is None:
             raise InvalidUserOrPasswordError()
@@ -44,6 +44,10 @@ class AuthService:
         if not await self.security.verify_password(password, user.password_hash):
             raise InvalidUserOrPasswordError()
 
+        return user
+
+    async def login(self, email: str, password: str) -> AccessToken:
+        user = await self.authenticate(email, password)
         token = self.security.generate_access_token({"sub": str(user.id)})
         return AccessToken(access_token=token)
 
@@ -52,7 +56,10 @@ class AuthService:
         if payload is None:
             raise InvalidAccessTokenError()
 
-        user_id = int(payload.get("sub"))
+        try:
+            user_id = int(payload["sub"])
+        except (ValueError, KeyError, TypeError):
+            raise InvalidAccessTokenError() from None
         user = await self.repo.get_user(user_id)
         if user is None:
             raise AuthenticatedUserNotFoundError()
