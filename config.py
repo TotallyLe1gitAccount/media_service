@@ -78,7 +78,20 @@ class AppSettings(DatabaseSettings):
     access_token_expire_minutes: PositiveInt = 30
     refresh_token_expire_days: PositiveInt = 30
 
-    redis_url: NonEmptySecret = SecretStr("redis://127.0.0.1:6379/0")
+    redis_url: NonEmptySecret
+    redis_socket_timeout: PositiveInt
+    celery_broker_url: str
+    celery_result_backend: str
+    celery_queue: str = Field(min_length=1)
+    celery_prefetch: PositiveInt
+    celery_result_expires: PositiveInt
+    celery_cleanup_interval: PositiveInt
+    celery_max_retries: PositiveInt
+    celery_retry_delay: PositiveInt
+    celery_acks_late: bool
+    celery_reject_on_worker_lost: bool
+    celery_retry_on_startup: bool
+    celery_retry_backoff: bool
 
     s3_endpoint_url: HttpUrl
     s3_access_key: NonEmptySecret
