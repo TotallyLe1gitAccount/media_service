@@ -2,8 +2,9 @@ services:
   app:
     build: .
     image: media-service:local
+    command: ["sh", "-ec", "alembic upgrade head && exec uvicorn main:app --host 0.0.0.0 --port 8000"]
     ports:
-      - "8000:8000"
+      - "127.0.0.1:8000:8000"
     volumes:
       - .:/app
     networks:
@@ -15,9 +16,6 @@ services:
         condition: service_healthy
     env_file:
       - .env
-    environment:
-    #MOVE TO .ENV
-      REDIS_URL: redis://redis:6379/0
     restart: on-failure
     healthcheck:
       test:
@@ -33,9 +31,9 @@ services:
   worker:
     image: media-service:local
     pull_policy: never
-    command: ["python", "-m", "infrastructure.video_worker"]
+    command: ["celery", "-A", "celery_app:celery_app", "worker", "-B", "--schedule=${CELERY_BEAT_FILE:?}", "--concurrency=${CELERY_CONCURRENCY:?}", "--loglevel=${CELERY_LOG_LEVEL:?}"]
     init: true
-    stop_grace_period: 60s
+    stop_grace_period: ${CELERY_STOP_GRACE_PERIOD:?}
     volumes:
       - .:/app
     networks:
@@ -49,49 +47,46 @@ services:
         condition: service_healthy
     env_file:
       - .env
-    environment:
-        REDIS_URL: ${REDIS_URL}
     restart: on-failure
 
   db:
-    image: postgres:17
+    image: ${POSTGRES_IMAGE:?}
     container_name: media-service-db
+    command: ["postgres", "-p", "${POSTGRES_PORT:?}"]
     restart: always
     ports:
-      - "5432:5432"
-
+      - "${POSTGRES_BIND:?}:${POSTGRES_HOST_PORT:?}:${POSTGRES_PORT:?}"
     networks:
       - media-service-networks
     volumes:
       - pgdata:/var/lib/postgresql/data
-
     environment:
-      POSTGRES_USER: postgres
-      POSTGRES_PASSWORD: 1111
-      POSTGRES_DB: media_service
-
+      POSTGRES_USER: ${POSTGRES_USER:?}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?}
+      POSTGRES_DB: ${POSTGRES_DB:?}
+      PGPORT: ${POSTGRES_PORT:?}
     healthcheck:
-      test: ["CMD", "pg_isready", "-U", "postgres", "-d", "media_service"]
-      interval: 10s
-      timeout: 3s
-      retries: 3
-      start_period: 30s
+      test: ["CMD-SHELL", 'pg_isready -U "$${POSTGRES_USER}" -d "$${POSTGRES_DB}"']
+      interval: ${POSTGRES_HEALTH_INTERVAL:?}
+      timeout: ${POSTGRES_HEALTH_TIMEOUT:?}
+      retries: ${POSTGRES_HEALTH_RETRIES:?}
+      start_period: ${POSTGRES_HEALTH_START_PERIOD:?}
 
   redis:
-    image: redis:7.4-alpine
-    command: ["redis-server", "--appendonly", "yes", "--appendfsync", "always"]
+    image: ${REDIS_IMAGE:?}
+    command: ["redis-server", "--port", "${REDIS_PORT:?}", "--appendonly", "${REDIS_APPENDONLY:?}", "--appendfsync", "${REDIS_APPENDFSYNC:?}"]
     restart: unless-stopped
     ports:
-      - "127.0.0.1:6379:6379"
+      - "${REDIS_BIND:?}:${REDIS_HOST_PORT:?}:${REDIS_PORT:?}"
     volumes:
       - redisdata:/data
     networks:
       - media-service-networks
     healthcheck:
-      test: ["CMD", "redis-cli", "ping"]
-      interval: 5s
-      timeout: 3s
-      retries: 5
+      test: ["CMD", "redis-cli", "-p", "${REDIS_PORT:?}", "ping"]
+      interval: ${REDIS_HEALTH_INTERVAL:?}
+      timeout: ${REDIS_HEALTH_TIMEOUT:?}
+      retries: ${REDIS_HEALTH_RETRIES:?}
 
 networks:
   media-service-networks:
