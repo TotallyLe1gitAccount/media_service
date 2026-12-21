@@ -14,6 +14,8 @@ services:
     image: chainguard/minio:latest
     user: "0:0"
     command: ["server", "/data"]
+    ports:
+      - "127.0.0.1:${MINIO_LOCAL_HOST_PORT:-9000}:9000"
     environment:
       MINIO_ROOT_USER: media-local
       MINIO_ROOT_PASSWORD: ${MINIO_LOCAL_PASSWORD:-local-only-change-me}
@@ -23,7 +25,9 @@ services:
     restart: unless-stopped
 
   app:
-    environment: *storage
+    environment:
+      <<: *storage
+      S3_PLAYBACK_ENDPOINT_URL: http://127.0.0.1:${MINIO_LOCAL_HOST_PORT:-9000}
     depends_on:
       minio:
         condition: service_started

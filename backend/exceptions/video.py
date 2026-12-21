@@ -16,6 +16,11 @@ class VideoQueueUnavailableError(AppError):
     code = "video_queue_unavailable"
 
 
+class VideoNotReadyError(AppError):
+    status_code = 409
+    code = "video_not_ready"
+
+
 class InvalidStatusTransition(AppError):
     pass
 

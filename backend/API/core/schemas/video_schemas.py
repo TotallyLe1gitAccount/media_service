@@ -27,3 +27,20 @@ class VideoResponse(BaseModel):
 
 class VideoListResponse(BaseModel):
     data : list[VideoOut]
+
+
+class OwnedVideoOut(VideoOut):
+    has_thumbnail: bool
+
+
+class OwnedVideoListResponse(BaseModel):
+    data: list[OwnedVideoOut]
+
+
+class VideoPlayback(BaseModel):
+    url: str
+    expires_in: int
+
+
+class VideoPlaybackResponse(BaseModel):
+    data: VideoPlayback

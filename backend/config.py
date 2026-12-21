@@ -94,6 +94,7 @@ class AppSettings(DatabaseSettings):
     celery_retry_backoff: bool
 
     s3_endpoint_url: HttpUrl
+    s3_playback_endpoint_url: HttpUrl | None = None
     s3_access_key: NonEmptySecret
     s3_secret_key: NonEmptySecret
     s3_bucket_name: Annotated[str, Field(min_length=1, pattern=r"^\S+$")]

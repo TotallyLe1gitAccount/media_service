@@ -17,9 +17,11 @@ from domain.video import VideoStatus
 from exceptions.video import (
     DeletePermissionDeniedError,
     VideoNotFoundError,
+    VideoNotReadyError,
 )
 
 logger = logging.getLogger(__name__)
+PLAYBACK_URL_TTL_SECONDS = 900
 
 
 class VideoService:
@@ -105,3 +107,30 @@ class VideoService:
 
     async def show_videos(self) -> list[VideoDetails]:
         return await self.repo.get_videos()
+
+    async def show_owned_videos(self, owner_id: int) -> list[VideoDetails]:
+        return await self.repo.get_owned_videos(owner_id)
+
+    async def _owned_processed_video(self, video_id: int, owner_id: int) -> VideoDetails:
+        video = await self.repo.get_owned_video(video_id, owner_id)
+        if video is None:
+            raise VideoNotFoundError()
+        if video.status != VideoStatus.PROCESSED:
+            raise VideoNotReadyError()
+        return video
+
+    async def playback_url(self, video_id: int, owner_id: int) -> str:
+        video = await self._owned_processed_video(video_id, owner_id)
+        if not video.processed_key:
+            raise VideoNotFoundError()
+        return await self.storage.presign_get(
+            video.processed_key, PLAYBACK_URL_TTL_SECONDS, "video/mp4"
+        )
+
+    async def thumbnail_url(self, video_id: int, owner_id: int) -> str:
+        video = await self._owned_processed_video(video_id, owner_id)
+        if not video.thumbnail_key:
+            raise VideoNotFoundError()
+        return await self.storage.presign_get(
+            video.thumbnail_key, PLAYBACK_URL_TTL_SECONDS, "image/png"
+        )

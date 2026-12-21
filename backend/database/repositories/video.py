@@ -40,6 +40,22 @@ class VideoCRUD:
     async def get_videos(self, db: AsyncSession, limit: int = 1000) -> Sequence[Video]:
         return (await db.scalars(select(Video).limit(limit))).all()
 
+    async def get_owned_video(
+        self, db: AsyncSession, id: int, owner_id: int
+    ) -> Video | None:
+        return await db.scalar(select(Video).where(Video.id == id, Video.owner_id == owner_id))
+
+    async def get_owned_videos(
+        self, db: AsyncSession, owner_id: int, limit: int = 1000
+    ) -> Sequence[Video]:
+        statement = (
+            select(Video)
+            .where(Video.owner_id == owner_id)
+            .order_by(Video.created_at.desc(), Video.id.desc())
+            .limit(limit)
+        )
+        return (await db.scalars(statement)).all()
+
     async def delete_video(self, db: AsyncSession, id: int) -> None:
         if not await db.scalar(
             text("SELECT pg_try_advisory_xact_lock(:ns, :id)"),
