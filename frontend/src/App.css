@@ -437,10 +437,47 @@ button:disabled {
 
 .watch-details {
   display: flex;
+  flex-wrap: wrap;
   align-items: flex-start;
   justify-content: space-between;
   gap: 16px;
   padding-top: 15px;
+}
+
+.watch-details > div {
+  flex: 1 1 15rem;
+  min-width: 0;
+}
+
+.delete-video {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  min-height: 36px;
+  white-space: nowrap;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.delete-description {
+  margin: 0 0 12px;
+  overflow-wrap: anywhere;
+}
+
+.delete-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 16px;
+  margin-top: 20px;
+}
+
+.confirm-delete {
+  border-color: var(--accent);
+  background: var(--accent);
+}
+
+.confirm-delete:hover {
+  border-color: #7e241b;
+  background: #7e241b;
 }
 
 .watch-details h1 {

@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { errorMessage, getOwnedVideos } from './api'
 
 export const statusLabels = {
@@ -13,12 +13,14 @@ const empty = { videos: [], error: '', loaded: false }
 export function useLibrary(ownerId, onSessionExpired) {
   const [snapshot, setSnapshot] = useState(null)
   const [revision, setRevision] = useState(0)
+  const activeRequest = useRef(null)
   const current = ownerId != null && snapshot?.ownerId === ownerId ? snapshot : empty
 
   useEffect(() => {
     if (ownerId == null) return
 
     const controller = new AbortController()
+    activeRequest.current = controller
     let timer
 
     async function load() {
@@ -49,10 +51,12 @@ export function useLibrary(ownerId, onSessionExpired) {
     return () => {
       controller.abort()
       clearTimeout(timer)
+      activeRequest.current = null
     }
   }, [ownerId, onSessionExpired, revision])
 
   function reload() {
+    activeRequest.current?.abort()
     setRevision((value) => value + 1)
   }
 
@@ -66,5 +70,18 @@ export function useLibrary(ownerId, onSessionExpired) {
     reload()
   }
 
-  return { ...current, reload, trackUpload }
+  function removeVideo(videoId) {
+    setSnapshot((previous) => previous?.ownerId === ownerId ? {
+      ...previous,
+      videos: previous.videos.filter(({ id }) => id !== videoId),
+    } : previous)
+    reload()
+  }
+
+  function reset() {
+    activeRequest.current?.abort()
+    setSnapshot(null)
+  }
+
+  return { ...current, reload, trackUpload, removeVideo, reset }
 }

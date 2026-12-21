@@ -1,16 +1,22 @@
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react'
-import { ArrowLeft, Clapperboard, Film, Search, Upload, X } from 'lucide-react'
+import { ArrowLeft, Clapperboard, Film, Search, Trash2, Upload, X } from 'lucide-react'
 import AccountDialog from './AccountDialog'
+import DeleteVideoDialog from './DeleteVideoDialog'
 import { errorMessage, getAccount, getPlaybackUrl, signOut, uploadVideo } from './api'
 import { categories, demoVideos } from './catalog'
 import { statusLabels, useLibrary } from './use-library'
 import './App.css'
 
 const catalogHref = '#catalog'
+const demoHref = '#catalog/demo'
 const localVideoId = 'local-file'
 
 function watchHref(id) {
   return `#watch/${id}`
+}
+
+function catalogFor(video) {
+  return video.serverId || video.id === localVideoId ? catalogHref : demoHref
 }
 
 function subscribeToLocation(callback) {
@@ -119,8 +125,9 @@ function SignedPlayer({ video, onSessionExpired }) {
   return <Player source={result.url} poster={video.poster} onRetry={retry} />
 }
 
-function WatchPage({ video, related, onCloseLocal, onSessionExpired }) {
+function WatchPage({ video, related, onCloseLocal, onDeleted, onSessionExpired }) {
   const titleRef = useRef(null)
+  const [confirmingDeletion, setConfirmingDeletion] = useState(false)
   const isLocal = video.id === localVideoId
 
   useEffect(() => {
@@ -129,7 +136,7 @@ function WatchPage({ video, related, onCloseLocal, onSessionExpired }) {
 
   return (
     <div className="watch-page">
-      <a className="back-link" href={catalogHref}><ArrowLeft size={17} /> Все видео</a>
+      <a className="back-link" href={catalogFor(video)}><ArrowLeft size={17} /> Все видео</a>
       <div className="watch-layout">
         <section className="watch-main" aria-labelledby="watch-title">
           {video.serverId
@@ -147,6 +154,11 @@ function WatchPage({ video, related, onCloseLocal, onSessionExpired }) {
                 <X size={20} />
               </button>
             )}
+            {video.serverId && (
+              <button className="text-button delete-video" type="button" onClick={() => setConfirmingDeletion(true)}>
+                <Trash2 size={16} aria-hidden="true" /> Удалить видео
+              </button>
+            )}
           </div>
         </section>
 
@@ -157,6 +169,14 @@ function WatchPage({ video, related, onCloseLocal, onSessionExpired }) {
           </aside>
         )}
       </div>
+      {confirmingDeletion && (
+        <DeleteVideoDialog
+          video={video}
+          onClose={() => setConfirmingDeletion(false)}
+          onDeleted={onDeleted}
+          onSessionExpired={onSessionExpired}
+        />
+      )}
     </div>
   )
 }
@@ -173,7 +193,6 @@ export default function App() {
   const [sessionLoading, setSessionLoading] = useState(true)
   const [accountOpen, setAccountOpen] = useState(false)
   const [signingOut, setSigningOut] = useState(false)
-  const [view, setView] = useState('mine')
   const [uploading, setUploading] = useState(false)
   const [notice, setNotice] = useState('')
 
@@ -183,7 +202,7 @@ export default function App() {
   }, [])
   const library = useLibrary(account?.id, expireSession)
   const ownedVideos = library.videos.map(libraryVideo)
-  const ownCatalog = Boolean(account && view === 'mine')
+  const ownCatalog = Boolean(account && hash !== demoHref)
   const selectedVideos = ownCatalog ? ownedVideos : demoVideos
 
   const activeVideo = hash === watchHref(localVideoId)
@@ -219,7 +238,7 @@ export default function App() {
 
   function updateSearch(value) {
     setQuery(value)
-    if (activeVideo) window.location.hash = catalogHref
+    if (activeVideo) window.location.hash = catalogFor(activeVideo)
   }
 
   function chooseLocalFile(event) {
@@ -237,9 +256,9 @@ export default function App() {
   }
 
   function onSignedIn(user) {
+    library.reset()
     setAccount(user)
     setAccountOpen(false)
-    setView('mine')
     setQuery('')
     setNotice('')
     if (!hash.startsWith('#watch/owned-')) window.location.hash = catalogHref
@@ -250,6 +269,7 @@ export default function App() {
     setNotice('')
     try {
       await signOut()
+      library.reset()
       setAccount(null)
       setQuery('')
       window.location.hash = catalogHref
@@ -265,6 +285,14 @@ export default function App() {
     else setAccountOpen(true)
   }
 
+  function onDeleted(video) {
+    library.removeVideo(video.serverId)
+    if (getLocation() === watchHref(video.id)) {
+      setQuery('')
+      window.location.hash = catalogHref
+    }
+  }
+
   async function chooseUpload(event) {
     const file = event.currentTarget.files[0]
     if (!file || uploading) return
@@ -272,7 +300,6 @@ export default function App() {
     event.currentTarget.value = ''
     setUploading(true)
     setNotice('')
-    setView('mine')
     setQuery('')
     window.location.hash = catalogHref
     try {
@@ -302,7 +329,7 @@ export default function App() {
 
           <form className="search" role="search" onSubmit={(event) => {
             event.preventDefault()
-            if (activeVideo) window.location.hash = catalogHref
+            if (activeVideo) window.location.hash = catalogFor(activeVideo)
           }}>
             <Search size={19} strokeWidth={1.8} />
             <input
@@ -341,12 +368,15 @@ export default function App() {
 
       <main className="shell">
         {notice && <p className="form-error page-notice" role="alert">{notice}</p>}
-        {activeVideo ? (
+        {sessionLoading && !activeVideo ? (
+          <p className="library-message" role="status">Загружаем данные…</p>
+        ) : activeVideo ? (
           <WatchPage
             key={activeVideo.url ?? activeVideo.id}
             video={activeVideo}
             related={(activeVideo.serverId ? ownedVideos : demoVideos).filter(({ id }) => id !== activeVideo.id)}
             onCloseLocal={closeLocalVideo}
+            onDeleted={onDeleted}
             onSessionExpired={expireSession}
           />
         ) : (
@@ -358,8 +388,8 @@ export default function App() {
             <div className="catalog-tools">
               {account && (
                 <div className="filters library-filters" role="group" aria-label="Библиотека">
-                  <button type="button" aria-pressed={ownCatalog} onClick={() => setView('mine')}>Мои видео</button>
-                  <button type="button" aria-pressed={!ownCatalog} onClick={() => setView('demo')}>Демокаталог</button>
+                  <button type="button" aria-pressed={ownCatalog} onClick={() => { window.location.hash = catalogHref }}>Мои видео</button>
+                  <button type="button" aria-pressed={!ownCatalog} onClick={() => { window.location.hash = demoHref }}>Демокаталог</button>
                 </div>
               )}
               {!ownCatalog && (

@@ -118,3 +118,17 @@ async def test_delete_requires_owner(pipeline):
     pipeline.repo.delete_video.assert_not_awaited()
     await pipeline.service.delete_video(17, 2)
     pipeline.repo.delete_video.assert_awaited_once_with(17)
+
+
+@pytest.mark.parametrize("stage", ["probe", "check_first_frame"])
+async def test_invalid_media_never_reaches_storage(pipeline, stage):
+    from exceptions.validation import InvalidContentError
+
+    p = pipeline
+    getattr(p.processor, stage).side_effect = InvalidContentError()
+    with pytest.raises(InvalidContentError):
+        await p.service.upload_video(p.file, 42, p.queue)
+    p.repo.create_video.assert_not_awaited()
+    p.storage.upload.assert_not_awaited()
+    p.queue.enqueue.assert_not_awaited()
+    assert not p.raw.exists()

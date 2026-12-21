@@ -1,0 +1,134 @@
+# Standalone profile. Never combine with compose.local.yaml.
+name: media-public
+x-runtime: &runtime
+  MODE: PROD
+  SECRET_KEY: ${PUBLIC_JWT_SECRET:?required}
+  DATABASE_URL: postgresql+asyncpg://media:${PUBLIC_DB_PASSWORD:?required}@db:5432/media
+  REDIS_URL: redis://redis:6379/2
+  REDIS_SOCKET_TIMEOUT: "3"
+  CELERY_BROKER_URL: redis://redis:6379/0
+  CELERY_RESULT_BACKEND: redis://redis:6379/1
+  CELERY_QUEUE: media
+  CELERY_PREFETCH: "1"
+  CELERY_RESULT_EXPIRES: "3600"
+  CELERY_CLEANUP_INTERVAL: "30"
+  CELERY_MAX_RETRIES: "5"
+  CELERY_RETRY_DELAY: "10"
+  CELERY_ACKS_LATE: "true"
+  CELERY_REJECT_ON_WORKER_LOST: "true"
+  CELERY_RETRY_ON_STARTUP: "true"
+  CELERY_RETRY_BACKOFF: "true"
+  S3_BUCKET_NAME: media-demo
+  S3_REGION: us-east-1
+  S3_ENDPOINT_URL: http://minio:9000
+  S3_PLAYBACK_ENDPOINT_URL: https://${PUBLIC_AUTHORITY:?required}
+  S3_ACCESS_KEY: ${PUBLIC_MINIO_USER:?required}
+  S3_SECRET_KEY: ${PUBLIC_MINIO_PASSWORD:?required}
+
+services:
+  db:
+    image: postgres:17
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: media
+      POSTGRES_DB: media
+      POSTGRES_PASSWORD: ${PUBLIC_DB_PASSWORD:?required}
+    volumes: [pgdata:/var/lib/postgresql/data]
+    networks: [private]
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "media", "-d", "media"]
+      interval: 5s
+      timeout: 3s
+      retries: 12
+
+  redis:
+    image: redis:7.2-alpine
+    restart: unless-stopped
+    command: ["redis-server", "--appendonly", "yes", "--appendfsync", "always"]
+    volumes: [redisdata:/data]
+    networks: [private]
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 12
+
+  minio:
+    image: chainguard/minio@sha256:a9e0dbb756a51d4fdbf529f1b8918ef497578517cb964d9a1c57ab7978dacd4a
+    restart: unless-stopped
+    command: ["server", "/data"]
+    environment:
+      MINIO_ROOT_USER: ${PUBLIC_MINIO_USER:?required}
+      MINIO_ROOT_PASSWORD: ${PUBLIC_MINIO_PASSWORD:?required}
+    volumes: [miniodata:/data]
+    networks: [private, edge]
+
+  app:
+    build: ./backend
+    image: ${COMPOSE_PROJECT_NAME}-api:demo
+    restart: unless-stopped
+    environment:
+      <<: *runtime
+      FORWARDED_ALLOW_IPS: ${EDGE_PREFIX:-10.245.231}.253
+    command: ["sh", "-ec", "python -m storage.init_local && alembic upgrade head && exec uvicorn main:app --host 0.0.0.0 --port 8000 --proxy-headers"]
+    depends_on:
+      db: {condition: service_healthy}
+      redis: {condition: service_healthy}
+      minio: {condition: service_started}
+    networks: [private, edge]
+    healthcheck:
+      test: ["CMD", "python", "-c", "from urllib.request import urlopen; urlopen('http://127.0.0.1:8000/openapi.json', timeout=2).close()"]
+      interval: 5s
+      timeout: 3s
+      retries: 12
+      start_period: 30s
+
+  worker:
+    image: ${COMPOSE_PROJECT_NAME}-api:demo
+    pull_policy: never
+    restart: unless-stopped
+    init: true
+    command: ["celery", "-A", "celery_app:celery_app", "worker", "-B", "--schedule=/tmp/media-beat", "--concurrency=2", "--loglevel=INFO"]
+    stop_grace_period: 60s
+    environment: *runtime
+    networks: [private]
+    depends_on:
+      app: {condition: service_healthy}
+
+  gateway:
+    image: nginx@sha256:8541484afbc9c8a5a8a99b379568ebbc957f658583ec9448fc43104229c03cf8
+    restart: unless-stopped
+    depends_on:
+      app: {condition: service_healthy}
+    ports:
+      - "${HTTPS_BIND:-127.0.0.1}:${HTTPS_PORT:-443}:443"
+    environment:
+      PUBLIC_AUTHORITY: ${PUBLIC_AUTHORITY:?required}
+      NGINX_ENVSUBST_FILTER: "^PUBLIC_AUTHORITY$"
+    volumes:
+      - type: bind
+        source: ./frontend/dist
+        target: /srv/site
+        read_only: true
+        bind: {create_host_path: false}
+      - type: bind
+        source: ./deploy/tls
+        target: /etc/nginx/tls
+        read_only: true
+        bind: {create_host_path: false}
+      - ./deploy/default.conf.template:/etc/nginx/templates/default.conf.template:ro
+    networks:
+      edge:
+        ipv4_address: ${EDGE_PREFIX:-10.245.231}.253
+
+networks:
+  private:
+    internal: true
+  edge:
+    ipam:
+      config:
+        - subnet: ${EDGE_PREFIX:-10.245.231}.0/24
+volumes:
+  pgdata:
+  redisdata:
+  miniodata:

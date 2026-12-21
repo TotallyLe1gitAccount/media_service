@@ -2,6 +2,8 @@ import json
 import os
 import subprocess
 
+from exceptions.validation import InvalidContentError
+
 
 class VideoNormalizer:
     def normalize_video(self, file_path : str,
@@ -40,48 +42,37 @@ class VideoNormalizer:
 
         return output_path
 
-    def probe(self, file_path):
-        file_path = os.path.abspath(file_path)
+    def probe(self, file_path: str) -> dict:
+        path = os.path.abspath(file_path)
+        if not os.path.exists(path):
+            raise FileNotFoundError(f"File not found: {path}")
 
-        print("FILE:", file_path)
-        print("EXISTS:", os.path.exists(file_path))
-
-        if not os.path.exists(file_path):
-            raise FileNotFoundError(f"File not found: {file_path}")
-
-        process = subprocess.run(
+        # A structured input error is different from a missing or broken tool.
+        result = subprocess.run(
             [
-                "ffprobe",
-                "-v", "error",
-                "-print_format", "json",
-                "-show_streams",
-                "-show_format",
-                file_path
+                "ffprobe", "-v", "error", "-print_format", "json", "-show_error",
+                "-show_streams", "-show_format", "-protocol_whitelist", "file", path,
             ],
-            stdout=subprocess.PIPE,
-            stderr=subprocess.PIPE,
-            text=True
+            capture_output=True,
+            timeout=15,
         )
+        info = json.loads(result.stdout)
+        if "error" in info:
+            raise InvalidContentError()
+        result.check_returncode()
+        return info
 
-        if process.returncode != 0:
-            raise RuntimeError(f"""
-    FFPROBE ERROR
-
-    file: {file_path}
-
-    stderr:
-    {process.stderr}
-    """)
-
-        try:
-            return json.loads(process.stdout)
-        except json.JSONDecodeError:
-            raise RuntimeError(f"""
-    FFPROBE OUTPUT IS NOT JSON
-
-    stdout:
-    {process.stdout}
-
-    stderr:
-    {process.stderr}
-    """)
+    @staticmethod
+    def check_first_frame(path: str) -> None:
+        # A complete MP4 index can survive even if the entire mdat is missing.
+        result = subprocess.run(
+            [
+                "ffmpeg", "-nostdin", "-v", "error", "-protocol_whitelist", "file",
+                "-threads", "1", "-i", path, "-map", "0:v:0", "-frames:v", "1",
+                "-vf", "scale=1:1", "-pix_fmt", "gray", "-f", "rawvideo", "pipe:1",
+            ],
+            capture_output=True,
+            timeout=15,
+        )
+        if result.returncode or not result.stdout:
+            raise InvalidContentError()

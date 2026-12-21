@@ -2,6 +2,8 @@
 
 A web client built with React and Vite. After you sign in, My Videos shows uploads from FastAPI and updates their status until processing finishes. Processed videos play through a temporary link. The demo catalog and Open Locally feature work without FastAPI.
 
+To delete one of your uploads, open it in My Videos and select **Удалить видео** on the playback page. FastAPI exposes the full API at [127.0.0.1:8000/docs](http://127.0.0.1:8000/docs). The web client uses the owner-specific library. The list and detail routes require the owner’s session. Development diagnostic routes are only enabled in DEV. See [the HTTPS deployment guide](../deploy/README.md) for a separate public profile.
+
 ## Getting started
 
 From the repository root, start the API, PostgreSQL, Redis, MinIO, and Celery. If you don't have an `.env` file yet, create one from `.env.example` and fill in the required values.

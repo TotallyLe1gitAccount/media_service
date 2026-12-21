@@ -1,0 +1,59 @@
+# Avoid logging signed query strings, including in proxy error messages.
+# Do not count ordinary session checks against the login budget.
+map $uri $account_limit {
+    default "";
+    ~^/auth/(login|register)/?$ $binary_remote_addr;
+}
+limit_req_zone $account_limit zone=accounts:1m rate=2r/s;
+limit_req_zone $binary_remote_addr zone=uploads:1m rate=6r/m;
+server {
+    listen 443 ssl;
+    server_name _;
+    ssl_certificate /etc/nginx/tls/fullchain.pem;
+    ssl_certificate_key /etc/nginx/tls/privkey.pem;
+    ssl_protocols TLSv1.2 TLSv1.3;
+    access_log off;
+    error_log /dev/stderr crit;
+    add_header Referrer-Policy no-referrer always;
+    add_header X-Content-Type-Options nosniff always;
+    limit_req_status 429;
+    if ($http_host != "${PUBLIC_AUTHORITY}") { return 421; }
+
+    root /srv/site;
+    index index.html;
+    resolver 127.0.0.11 valid=10s ipv6=off;
+    set $api http://app:8000;
+    set $objects http://minio:9000;
+
+    proxy_set_header Host $http_host;
+    proxy_set_header X-Forwarded-Proto https;
+    proxy_set_header X-Forwarded-For $remote_addr;
+    proxy_read_timeout 300s;
+    proxy_send_timeout 300s;
+
+    location /auth/ {
+        limit_req zone=accounts burst=12 nodelay;
+        proxy_pass $api;
+    }
+    location = /videos/upload {
+        limit_req zone=uploads burst=12 nodelay;
+        client_max_body_size 102m;
+        proxy_pass $api;
+    }
+    location /videos/ {
+        proxy_pass $api;
+    }
+    # Keep path, Host and query intact for SigV4. Never forward app credentials.
+    location ~ "^/media-demo/videos/[0-9a-f]{32}/(processed\.mp4|thumbnail\.png)$" {
+        limit_except GET { deny all; }
+        proxy_set_header Host $http_host;
+        proxy_set_header Authorization "";
+        proxy_set_header Cookie "";
+        proxy_set_header X-Forwarded-Proto https;
+        proxy_buffering off;
+        proxy_pass $objects;
+    }
+    location / {
+        try_files $uri $uri/ =404;
+    }
+}

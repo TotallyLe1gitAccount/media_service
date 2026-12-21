@@ -12,11 +12,20 @@ const messages = {
   video_queue_unavailable: 'Очередь обработки недоступна. Проверьте список загрузок перед повтором.',
   video_not_found: 'Видео недоступно.',
   video_not_ready: 'Видео ещё не готово к просмотру.',
+  unsupported_type: 'Кодек не поддерживается. Выберите MP4 с видеодорожкой H.264.',
+  video_too_long: 'Выберите видео продолжительностью до 10 минут.',
+  video_too_short: 'Видео не должно быть пустым.',
+  invalid_content: 'Не удалось прочитать файл как видео. Выберите другой файл.',
+  video_stream_not_found: 'В файле нет видеодорожки.',
+  video_busy: 'Видео обрабатывается. Дождитесь окончания обработки и повторите удаление.',
+  permissions_denied: 'Удалить видео может только его владелец.',
+  legacy_video_requires_migration: 'Это видео можно удалить после переноса в хранилище.',
 }
 
 export function errorMessage(error) {
   if (messages[error.code]) return messages[error.code]
   if (error.status === 401) return 'Сеанс закончился. Войдите снова.'
+  if (error.status === 429) return 'Слишком много запросов. Подождите немного и повторите попытку.'
   if (error.status === 413) return 'Размер файла превышает ограничение сервиса.'
   if ([400, 415, 422].includes(error.status)) return 'Проверьте данные или формат файла.'
   if (error.name === 'TimeoutError') return 'Сервер не ответил вовремя. Попробуйте ещё раз.'
@@ -96,4 +105,8 @@ export async function uploadVideo(file) {
 export async function getPlaybackUrl(id, signal) {
   const { data } = await sessionRequest(`/videos/${id}/playback`, { signal })
   return data.url
+}
+
+export function deleteVideo(id) {
+  return sessionRequest(`/videos/${id}`, { method: 'DELETE' })
 }

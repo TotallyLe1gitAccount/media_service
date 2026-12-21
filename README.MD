@@ -77,6 +77,11 @@ The path-to-key migration preserves existing values. If those values are local
 paths, copy the files to object storage and update the corresponding values
 with their object keys before relying on them for media access.
 
+## HTTPS demo
+
+Use the [standalone HTTPS profile](deploy/README.md) for a public demo.
+The local Compose files below are for loopback development only.
+
 ## Local Docker Desktop
 
 Run Docker Compose from the repository root. See also [Docker notes](docs/README.Docker.md).
@@ -116,7 +121,9 @@ Existing JWTs without a session ID require a fresh login.
 
 ## Background video processing
 
-POST /videos/upload validates metadata and stores an original in S3. The
+Both GET /videos/ and GET /videos/{video_id} require authentication and only
+return the caller’s uploads. A different owner receives 404 for the detail route.
+POST /videos/upload validates metadata and decodes the first video frame before storing the original in S3. The
 authenticated client polls `GET /videos/mine` while its uploads are queued or
 processing. The `processed_path` field contains an object key.
 `GET /videos/{video_id}/playback` returns a presigned GET URL for 15 minutes

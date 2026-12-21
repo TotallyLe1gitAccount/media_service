@@ -61,7 +61,10 @@ def validate_metadata(info: dict) -> bool:
     if fps <= 0:
         raise FpsTooLowError()
 
-    duration = float(format_info.get("duration", 0))
+    try:
+        duration = float(format_info.get("duration", 0))
+    except (TypeError, ValueError):
+        raise InvalidContentError() from None
 
     if duration > 600:
         raise VideoTooLongError()

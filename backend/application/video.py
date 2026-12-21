@@ -51,6 +51,7 @@ class VideoService:
         try:
             info = await self.processor.probe(temp_raw_path)
             self.validator.validate_metadata(info)
+            await self.processor.check_first_frame(temp_raw_path)
             try:
                 await self.storage.upload(temp_raw_path, raw_key)
                 video_id = await self.repo.create_video(
@@ -99,22 +100,17 @@ class VideoService:
 
         await self.repo.delete_video(video_id)
 
-    async def show_video(self, video_id: int) -> VideoDetails:
-        video = await self.repo.get_video(video_id)
-        if not video:
+    async def show_video(self, video_id: int, owner_id: int) -> VideoDetails:
+        video = await self.repo.get_owned_video(video_id, owner_id)
+        if video is None:
             raise VideoNotFoundError()
         return video
-
-    async def show_videos(self) -> list[VideoDetails]:
-        return await self.repo.get_videos()
 
     async def show_owned_videos(self, owner_id: int) -> list[VideoDetails]:
         return await self.repo.get_owned_videos(owner_id)
 
     async def _owned_processed_video(self, video_id: int, owner_id: int) -> VideoDetails:
-        video = await self.repo.get_owned_video(video_id, owner_id)
-        if video is None:
-            raise VideoNotFoundError()
+        video = await self.show_video(video_id, owner_id)
         if video.status != VideoStatus.PROCESSED:
             raise VideoNotReadyError()
         return video
