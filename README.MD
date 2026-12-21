@@ -21,6 +21,15 @@ Backend service for uploading, validating and managing video files built with Fa
 ## Project structure
 
 ```text
+backend/         FastAPI backend, worker, migrations, and tests
+frontend/        Future web client
+docs/            Project documentation
+recommendations/ Future recommendation system
+```
+
+Inside backend/:
+
+```text
 API/             Video routes, schemas and dependencies
 auth/            Authentication routes and sessions
 application/     Use cases and interfaces
@@ -36,12 +45,13 @@ main.py          FastAPI entry point
 
 ## How to run
 
-Copy `.env.example` to `.env` and fill in the credentials. Environment
+From the repository root, copy `.env.example` to `.env` and fill in the credentials. Environment
 variables take precedence over `.env`. Use `MODE=DEV` for the diagnostic
 routes. The default `MODE=PROD` requires a JWT secret of at least 32 bytes
 for HS256, 48 for HS384, or 64 for HS512.
 
 ```bash
+cd backend
 pip install -r requirements.txt
 alembic upgrade head
 uvicorn main:app --reload
@@ -69,6 +79,8 @@ with their object keys before relying on them for media access.
 
 ## Local Docker Desktop
 
+Run Docker Compose from the repository root. See also [Docker notes](docs/README.Docker.md).
+
 Copy .env.example to .env on first setup. Set SECRET_KEY and a URL-safe
 POSTGRES_PASSWORD. Existing PostgreSQL volumes require their original credentials.
 The database and Redis URLs expand from the variables above them in .env.
@@ -79,7 +91,9 @@ keeps PostgreSQL internal. Recreate services with compose up -d after edits.
     docker compose -f docker-compose.yaml -f compose.local.yaml logs -f worker
     docker compose -f docker-compose.yaml -f compose.local.yaml exec app python -m tests.smoke_local
 
-Open http://localhost:8000/docs. The local override uses MinIO on the internal
+Open http://127.0.0.1:8002/docs. Set MEDIA_SERVICE_HOST_PORT in .env to use a
+different free Windows port. The container listens on port 8000.
+The local override uses MinIO on the internal
 network, separate PostgreSQL and Redis volumes, and DEV cookies. Do not mix the
 two Compose configurations during a run. The smoke test creates a random test
 user, generates an H.264 clip, checks rotation and logout, and waits for S3
@@ -116,11 +130,11 @@ Celery Beat schedules media.cleanup for up to 20 keys. S3 failures remain
 queued for retry. The local worker embeds Beat, so run only one such scheduler.
 No blanket purge of failed uploads, old local paths or unrelated objects runs.
 
-Run .venv/Scripts/python.exe -m pytest -q for unit tests.
+From `backend/`, run `../.venv/Scripts/python.exe -m pytest -q` for unit tests on Windows.
 
 ## Linting and formatting
 
-Run both checks from the project root with the virtual environment active.
+Run both checks from `backend/` with the virtual environment active.
 
 ```bash
 python -m ruff check .
