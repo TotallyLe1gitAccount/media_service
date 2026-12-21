@@ -31,11 +31,11 @@ class FpsTooLowError(AppError):
 
 class VideoTooLongError(AppError):
     status_code = 400
-    code = "video_too_short"
+    code = "video_too_long"
 
 class VideoTooShortError(AppError):
     status_code = 400
-    code = "video_too_long"
+    code = "video_too_short"
 
 class VideoFileTooBigError(AppError):
     status_code = 413

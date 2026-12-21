@@ -20,8 +20,13 @@ router = APIRouter(prefix="/videos")
 
 
 @router.get("/", status_code=200, response_model=VideoListResponse)
-async def show_videos(service: Annotated[VideoService, Depends(get_video_service)]):
-    return {"data": await service.show_videos()}
+async def show_videos(
+    response: Response,
+    service: Annotated[VideoService, Depends(get_video_service)],
+    user: Annotated[UserAccount, Depends(get_current_user)],
+):
+    response.headers["Cache-Control"] = "private, no-store"
+    return {"data": await service.show_owned_videos(user.id)}
 
 
 @router.get("/mine", response_model=OwnedVideoListResponse)
@@ -59,9 +64,12 @@ async def show_thumbnail(
 @router.get("/{video_id}", status_code=200, response_model=VideoResponse)
 async def show_video(
     video_id: int,
+    response: Response,
     service: Annotated[VideoService, Depends(get_video_service)],
+    user: Annotated[UserAccount, Depends(get_current_user)],
 ):
-    return {"data": await service.show_video(video_id)}
+    response.headers["Cache-Control"] = "private, no-store"
+    return {"data": await service.show_video(video_id, user.id)}
 
 
 @router.post("/upload", status_code=201, response_model=VideoResponse)
