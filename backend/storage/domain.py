@@ -11,3 +11,6 @@ class Storage(Protocol):
     def download(self, key: str, destination: str) -> None:
         ...
 
+    def presign_get(self, key: str, expires_in: int, content_type: str) -> str:
+        ...
+

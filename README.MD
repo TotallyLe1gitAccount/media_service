@@ -22,7 +22,7 @@ Backend service for uploading, validating and managing video files built with Fa
 
 ```text
 backend/         FastAPI backend, worker, migrations, and tests
-frontend/        Future web client
+frontend/        React web client
 docs/            Project documentation
 recommendations/ Future recommendation system
 ```
@@ -91,8 +91,9 @@ keeps PostgreSQL internal. Recreate services with compose up -d after edits.
     docker compose -f docker-compose.yaml -f compose.local.yaml logs -f worker
     docker compose -f docker-compose.yaml -f compose.local.yaml exec app python -m tests.smoke_local
 
-Open http://127.0.0.1:8002/docs. Set MEDIA_SERVICE_HOST_PORT in .env to use a
-different free Windows port. The container listens on port 8000.
+Open http://127.0.0.1:8000/docs. See [frontend setup](frontend/README.md) to
+open the web client. Local Compose makes MinIO available on loopback port 9000
+for playback. Set `MINIO_LOCAL_HOST_PORT` in `.env` if the port is occupied.
 The local override uses MinIO on the internal
 network, separate PostgreSQL and Redis volumes, and DEV cookies. Do not mix the
 two Compose configurations during a run. The smoke test creates a random test
@@ -115,9 +116,16 @@ Existing JWTs without a session ID require a fresh login.
 
 ## Background video processing
 
-POST /videos/upload validates metadata and stores an original in S3. Follow
-GET /videos/{video_id} until processed or failed. The processed_path is an
-object key. Compose runs Celery with Redis databases 0 (broker), 1 (results)
+POST /videos/upload validates metadata and stores an original in S3. The
+authenticated client polls `GET /videos/mine` while its uploads are queued or
+processing. The `processed_path` field contains an object key.
+`GET /videos/{video_id}/playback` returns a presigned GET URL for 15 minutes
+after checking the authenticated owner and the processed status. The owner-only
+`GET /videos/{video_id}/thumbnail` redirects to a signed thumbnail URL.
+Use `S3_PLAYBACK_ENDPOINT_URL` when the browser must reach S3 at a different
+address from `S3_ENDPOINT_URL`.
+
+Compose runs Celery with Redis databases 0 (broker), 1 (results)
 and 2 (sessions). The media.process task uses FFmpeg and a PostgreSQL advisory
 lock. Publication failure returns 503 and marks the row failed. A crash between
 commit and publication can leave an uploaded row. After confirming no active
@@ -142,7 +150,3 @@ python -m ruff format --check .
 ```
 
 Use `python -m ruff format <path>` to format specific files.
-
-## Future improvements
-
-- Add a frontend client.

@@ -14,3 +14,6 @@ class ThreadedVideoStorage:
 
     async def delete(self, key: str) -> None:
         await run_blocking(self.storage.delete, key)
+
+    async def presign_get(self, key: str, expires_in: int, content_type: str) -> str:
+        return await run_blocking(self.storage.presign_get, key, expires_in, content_type)

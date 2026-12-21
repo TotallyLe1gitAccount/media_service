@@ -16,6 +16,7 @@ def _video_details(video: Video) -> VideoDetails:
         processed_key=video.processed_key,
         created_at=video.created_at,
         status=video.status,
+        thumbnail_key=video.thumbnail_key,
     )
 
 
@@ -89,6 +90,14 @@ class SqlAlchemyVideoRepository:
 
     async def get_videos(self) -> list[VideoDetails]:
         return [_video_details(video) for video in await self.crud.get_videos(self.db)]
+
+    async def get_owned_video(self, video_id: int, owner_id: int) -> VideoDetails | None:
+        video = await self.crud.get_owned_video(self.db, video_id, owner_id)
+        return _video_details(video) if video is not None else None
+
+    async def get_owned_videos(self, owner_id: int) -> list[VideoDetails]:
+        videos = await self.crud.get_owned_videos(self.db, owner_id)
+        return [_video_details(video) for video in videos]
 
     async def get_video_for_deletion(self, video_id: int) -> Video | None:
         return await self.crud.get_video(self.db, video_id)
