@@ -1,0 +1,39 @@
+@import '@fontsource-variable/manrope';
+
+:root {
+  font-family: 'Manrope Variable', 'Segoe UI', sans-serif;
+  color: #24231f;
+  background: #f7f5ef;
+  font-synthesis: none;
+  --canvas: #f7f5ef;
+  --ink: #24231f;
+  --muted: #605d54;
+  --rule: #d7d2c7;
+  --accent: #9c3025;
+}
+
+*, *::before, *::after {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+}
+
+a {
+  color: inherit;
+  text-decoration: none;
+}
+
+button, input {
+  font: inherit;
+}
+
+button {
+  cursor: pointer;
+}
+
+:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 4px;
+}
