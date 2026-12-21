@@ -1,4 +1,5 @@
 {
+    "python.testing.cwd": "${workspaceFolder}/backend",
     "python.testing.pytestArgs": [
         "tests"
     ],

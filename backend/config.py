@@ -23,7 +23,7 @@ MIN_JWT_KEY_BYTES = {"HS256": 32, "HS384": 48, "HS512": 64}
 
 class DatabaseSettings(BaseSettings):
     model_config = SettingsConfigDict(
-        env_file=Path(__file__).with_name(".env"),
+        env_file=Path(__file__).resolve().parents[1] / ".env",
         env_file_encoding="utf-8",
         extra="ignore",
         frozen=True,
